@@ -93,3 +93,7 @@ class ApiFootballClient:
         return self.get("teams/statistics", {
             "league": league_id, "season": season, "team": team_id, "date": date
         })
+
+    def fixture_by_id(self, fixture_id: int) -> dict:
+        """Fetch one fixture and its current status/score by provider ID."""
+        return self.get("fixtures", {"id": fixture_id})
