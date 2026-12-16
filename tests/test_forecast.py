@@ -1,4 +1,6 @@
 import sqlite3
+from datetime import datetime, timezone
+
 import pytest
 
 from database.storage import initialize
@@ -18,8 +20,9 @@ def setup_db(path):
 
 def test_creates_pre_kickoff_forecast(tmp_path):
     db = setup_db(tmp_path / "test.db")
+    captured_at = datetime.now(timezone.utc).isoformat()
     result = create_forecast(db, "fx1", {"home_form": [1, 2]}, "Official",
-                             "https://example.com/data", "2098-12-31T12:00:00Z", 1.4, 0.9)
+                             "https://example.com/data", captured_at, 1.4, 0.9)
     assert result["prediction_id"]
     assert abs(sum(result["probabilities"][k] for k in ("home_win", "draw", "away_win")) - 1) < 1e-9
 
