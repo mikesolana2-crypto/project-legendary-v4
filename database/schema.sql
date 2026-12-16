@@ -13,6 +13,14 @@ CREATE TABLE IF NOT EXISTS fixtures (
     CHECK (home_team <> away_team)
 );
 
+CREATE TABLE IF NOT EXISTS provider_fixture_metadata (
+    fixture_id TEXT PRIMARY KEY REFERENCES fixtures(id),
+    league_id INTEGER NOT NULL,
+    season INTEGER NOT NULL,
+    home_team_id INTEGER NOT NULL,
+    away_team_id INTEGER NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS data_snapshots (
     id TEXT PRIMARY KEY,
     fixture_id TEXT NOT NULL REFERENCES fixtures(id),
@@ -44,8 +52,6 @@ CREATE TABLE IF NOT EXISTS outcomes (
     source_url TEXT NOT NULL
 );
 
--- Forecasts are append-only. A new forecast can supersede an old one by
--- inserting a new row; historical forecast records cannot be edited/deleted.
 CREATE TRIGGER IF NOT EXISTS predictions_no_update
 BEFORE UPDATE ON predictions
 BEGIN
@@ -58,8 +64,6 @@ BEGIN
     SELECT RAISE(ABORT, 'prediction records are immutable');
 END;
 
-
--- Source snapshots are immutable evidence for the exact inputs used.
 CREATE TRIGGER IF NOT EXISTS snapshots_no_update
 BEFORE UPDATE ON data_snapshots
 BEGIN
