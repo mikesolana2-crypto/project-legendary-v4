@@ -38,7 +38,7 @@ Open http://127.0.0.1:8000. Copy `.env.example` to `.env` for local settings. On
 
 ## Fixture provider
 
-The API-Football v3 adapter requires `API_FOOTBALL_KEY`. The provider currently advertises a free tier of 100 requests/day and 10 requests/minute; coverage and available data vary by competition and season. No paid plan is required for the adapter's basic fixture sync. The account and key must be created by the user; never commit the key.
+The API-Football v3 adapter requires `API_FOOTBALL_KEY`. The provider's current free tier is 100 requests/day and 10 requests/minute; coverage and available data vary by competition and season. No paid plan is required for the adapter's basic fixture sync. The account and key must be created by the user; never commit the key.
 
 One date consumes one request:
 
@@ -91,7 +91,7 @@ After setting `API_FOOTBALL_KEY`, you can run the daily orchestration command ma
 python -m jobs.daily_research --database /data/legendary.sqlite3 --fixture-days 3 --max-forecasts 20
 ```
 
-It syncs a bounded fixture window, forecasts only independently verified upcoming fixtures, and checks recent completed results. Each forecast uses two team-statistics API calls; the default cap protects the provider quota. Newly imported fixtures still require independent official-source verification before forecasts can be created.
+It syncs a bounded fixture window, forecasts only independently verified upcoming fixtures, and checks recent completed results. Each forecast uses two team-statistics API calls; the daily job caps forecasts at 25 and recent result checks at 40 so the fixture sync + forecasts + results stay below the 100-request free-tier quota in the worst configured case. Newly imported fixtures still require independent official-source verification before forecasts can be created.
 
 ## Recording results and auditing
 
