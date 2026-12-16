@@ -29,7 +29,9 @@ def sync(database_path: str, client: ApiFootballClient | None = None) -> dict:
                JOIN provider_fixture_metadata m ON m.fixture_id=f.id
                LEFT JOIN outcomes o ON o.fixture_id=f.id
                WHERE f.verification_status='verified' AND o.fixture_id IS NULL
-               ORDER BY f.kickoff_utc"""
+                 AND f.kickoff_utc >= ?
+               ORDER BY f.kickoff_utc LIMIT 40"""
+            (now.isoformat().replace('+00:00', 'Z'),)
         ).fetchall()
 
     checked = recorded = pending = 0
