@@ -19,7 +19,8 @@ A research-only football fixture analysis and prediction system. V4 is designed 
 - Forecast command that requires a verified fixture and uses a date cutoff that excludes same-day match data.
 - Manual independent fixture verification gate.
 - Forecast creation with pre-kickoff timestamp enforcement.
-- Sourced final-score recording and Brier/log-loss audit.
+- Sourced final-score recording, API-Football result synchronization and Brier/log-loss audit.
+- Daily orchestration command for fixture sync, verified-fixture forecasts and completed results.
 - FastAPI read-only mobile dashboard and HTTP Basic authentication support.
 - GitHub Actions test workflow and Dockerfile.
 
@@ -82,6 +83,16 @@ print(result)
 
 The function rejects unverified fixtures and snapshots/forecasts at or after kickoff. Do not use example values as real team estimates.
 
+## Scheduled daily research
+
+After setting `API_FOOTBALL_KEY`, run the daily orchestration command from a scheduled host:
+
+```bash
+python -m jobs.daily_research --database /data/legendary.sqlite3 --fixture-days 3 --max-forecasts 20
+```
+
+It syncs a bounded fixture window, forecasts only independently verified upcoming fixtures, and checks recent completed results. Each forecast uses two team-statistics API calls; the default cap protects the provider quota. Newly imported fixtures still require independent official-source verification before forecasts can be created.
+
 ## Recording results and auditing
 
 After a match has finished, record its final score from a documented source:
@@ -109,8 +120,8 @@ A Dockerfile is included. A production host must provide a persistent writable v
 
 - [x] Collect venue-specific team goal statistics and derive transparent expected-goal estimates from verified pre-match inputs.
 - [ ] Add cached form, xG/xGA where competition coverage supports it, injuries and confirmed lineups.
-- [ ] Add automated result synchronization.
+- [x] Add automated result synchronization for completed API-Football fixtures.
 - [ ] Complete calibration plots and segmented model evaluation.
 - [x] Confirm a passing CI run after the Python import-path fix.
 - [ ] Connect a persistent hosting target and deploy the dashboard.
-- [ ] Add scheduled fixture/prediction jobs after provider credentials and hosting are configured.
+- [x] Add a daily orchestration command; it still needs a scheduled host, provider key and independently verified fixtures.
