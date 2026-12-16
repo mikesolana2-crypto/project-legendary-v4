@@ -11,7 +11,7 @@ from __future__ import annotations
 import argparse
 import json
 import sqlite3
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 
 from database.storage import initialize
 from engine.expected_goals import estimate_expected_goals
@@ -33,19 +33,26 @@ def build(database_path: str, fixture_id: str, client: ApiFootballClient | None 
     if row is None:
         raise ValueError("fixture_or_provider_metadata_missing")
     kickoff = datetime.fromisoformat(row[0].replace("Z", "+00:00"))
-    captured = datetime.now(timezone.utc)
     if row[1] != "verified":
         raise ValueError("fixture_not_verified")
-    if captured >= kickoff:
+    request_started = datetime.now(timezone.utc)
+    if request_started >= kickoff:
         raise ValueError("fixture_already_started_or_kickoff_passed")
 
     league_id, season, home_id, away_id = row[2], row[3], row[4], row[5]
-    home_response = client.team_statistics(league_id, season, home_id, captured.date().isoformat())
-    away_response = client.team_statistics(league_id, season, away_id, captured.date().isoformat())
+    # API-Football accepts a date-only cutoff. If kickoff is today, use
+    # yesterday to avoid including any same-day match statistics.
+    cutoff = min(request_started.date(), kickoff.date() - timedelta(days=1))
+    cutoff_text = cutoff.isoformat()
+    home_response = client.team_statistics(league_id, season, home_id, cutoff_text)
+    away_response = client.team_statistics(league_id, season, away_id, cutoff_text)
     home_stats = home_response.get("response")
     away_stats = away_response.get("response")
     if not isinstance(home_stats, dict) or not isinstance(away_stats, dict):
         raise ValueError("team_statistics_unavailable_for_competition")
+    captured = datetime.now(timezone.utc)
+    if captured >= kickoff:
+        raise ValueError("statistics_collection_finished_after_kickoff")
     estimates = estimate_expected_goals(home_stats, away_stats)
     snapshot = {
         "provider": "API-Football",
@@ -56,6 +63,7 @@ def build(database_path: str, fixture_id: str, client: ApiFootballClient | None 
         "home_team_id": home_id,
         "away_team_id": away_id,
         "captured_at_utc": captured.isoformat().replace("+00:00", "Z"),
+        "statistics_cutoff_date": cutoff_text,
         "estimator": estimates,
         "home_team_statistics": home_stats,
         "away_team_statistics": away_stats,
@@ -63,7 +71,7 @@ def build(database_path: str, fixture_id: str, client: ApiFootballClient | None 
     source_url = (
         "https://v3.football.api-sports.io/teams/statistics"
         f"?league={league_id}&season={season}&team={home_id}"
-        f"&date={captured.date().isoformat()}"
+        f"&date={cutoff_text}"
     )
     result = create_forecast(
         database_path=database_path,
