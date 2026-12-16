@@ -78,7 +78,7 @@ class ApiFootballClient:
                 "source_name": "API-Football",
                 "source_url": source_url,
                 "retrieved_at_utc": now,
-                "verification_status": "verified",
+                "verification_status": "unverified",
                 "provider_fixture_id": str(fixture_id),
                 "provider_league_id": league.get("id"),
                 "season": league.get("season"),
