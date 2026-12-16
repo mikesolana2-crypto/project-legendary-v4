@@ -29,6 +29,7 @@ h2{font-size:18px;margin:0 0 12px}.item{padding:12px 0;border-top:1px solid #302
 <div class="grid">
  <section class="card"><h2>Verified fixtures</h2><div id="fixtures" class="muted">Loading…</div></section>
  <section class="card"><h2>Recorded forecasts</h2><div id="predictions" class="muted">Loading…</div></section>
+ <section class="card"><h2>Performance audit</h2><div id="audit" class="muted">Loading…</div></section>
 </div>
 <script>
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
@@ -36,10 +37,12 @@ async function load(){
  const status=document.getElementById("status"), error=document.getElementById("error");
  status.textContent="Refreshing…";error.textContent="";
  try{
-  const r=await fetch("/api/dashboard");if(!r.ok)throw new Error("Dashboard request failed");
-  const d=await r.json();
+  const [r, ar]=await Promise.all([fetch("/api/dashboard"),fetch("/api/audit")]);if(!r.ok||!ar.ok)throw new Error("Dashboard request failed");
+  const [d,a]=await Promise.all([r.json(),ar.json()]);
   document.getElementById("fixtures").innerHTML=d.fixtures.length?d.fixtures.map(f=>'<div class="item"><div class="teams">'+esc(f.home_team)+' vs '+esc(f.away_team)+'</div><div class="small">'+esc(f.competition)+' · '+esc(f.kickoff_utc)+'</div><div class="small">Source: '+esc(f.source_name)+'</div></div>').join(""):"No verified fixtures imported yet.";
   document.getElementById("predictions").innerHTML=d.predictions.length?d.predictions.map(p=>'<div class="item"><div class="teams">'+esc(p.home_team)+' vs '+esc(p.away_team)+'</div><div class="small">Model '+esc(p.model_version)+' · '+esc(p.created_at_utc)+'</div><pre class="small">'+esc(JSON.stringify(p.probabilities,null,2))+'</pre></div>').join(""):"No forecasts recorded yet.";
+  const audit=document.getElementById("audit");
+  if(!a.metrics){audit.textContent=a.message||"No scored forecasts yet.";}else{audit.innerHTML="<div class=\"small\">Eligible forecasts: "+esc(a.eligible_forecasts)+"</div>"+Object.entries(a.metrics).map(([k,v])=>"<div class=\"item\"><b>"+esc(k.replaceAll("_"," "))+"</b><div class=\"small\">"+(v===null?"Not available":Number(v).toFixed(4))+"</div></div>").join("");}
   status.textContent="Updated";
  }catch(e){status.textContent="Unavailable";error.textContent=e.message;}
 }
