@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import os
 import time
+from datetime import datetime, timezone
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
@@ -77,9 +78,7 @@ class ApiFootballClient:
                 "kickoff_utc": kickoff,
                 "source_name": "API-Football",
                 "source_url": source_url,
-                "retrieved_at_utc": __import__("datetime").datetime.now(
-                    __import__("datetime").timezone.utc
-                ).isoformat().replace("+00:00", "Z"),
+                "retrieved_at_utc": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
                 "verification_status": "unverified",
                 "provider_fixture_id": str(fixture_id),
                 "provider_league_id": int(league_id),
