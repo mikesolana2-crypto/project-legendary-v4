@@ -75,3 +75,16 @@ BEFORE DELETE ON data_snapshots
 BEGIN
     SELECT RAISE(ABORT, 'source snapshots are immutable');
 END;
+
+-- Recorded final scores are also immutable audit evidence.
+CREATE TRIGGER IF NOT EXISTS outcomes_no_update
+BEFORE UPDATE ON outcomes
+BEGIN
+    SELECT RAISE(ABORT, 'outcome records are immutable');
+END;
+
+CREATE TRIGGER IF NOT EXISTS outcomes_no_delete
+BEFORE DELETE ON outcomes
+BEGIN
+    SELECT RAISE(ABORT, 'outcome records are immutable');
+END;
