@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+.pytest_cache/
+*.py[cod]
+.env
+.env.*
+!.env.example
+legendary.sqlite3
+legendary.sqlite3-shm
+legendary.sqlite3-wal
+*.db
