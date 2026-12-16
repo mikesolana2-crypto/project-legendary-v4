@@ -1,14 +1,18 @@
 """Sync a bounded date window from API-Football into SQLite.
 
 Usage: python -m providers.sync_fixtures --from 2026-12-17 --days 3
-Each date consumes one API request. The free provider plan has a daily quota.
+Each date consumes one API request. Provider records enter as UNVERIFIED;
+independently confirm them against an official competition/club source before
+promoting them. The free provider plan has a daily quota.
 """
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sqlite3
-from datetime import date, datetime, timedelta, timezone
+import uuid
+from datetime import date, timedelta
 
 from database.storage import initialize
 from providers.api_football import ApiFootballClient
@@ -41,12 +45,22 @@ def sync(start: date, days: int, database_path: str = "legendary.sqlite3") -> di
                             "source_name", "source_url", "retrieved_at_utc", "verification_status"
                         ))
                     )
+                    snapshot_payload = {**row, "provider_fixture_id": provider_id}
+                    serialized = json.dumps(snapshot_payload, sort_keys=True, separators=(",", ":"))
+                    db.execute(
+                        """INSERT INTO data_snapshots
+                        (id, fixture_id, captured_at_utc, source_name, source_url, payload_json, content_sha256)
+                        VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                        (str(uuid.uuid4()), row["id"], row["retrieved_at_utc"],
+                         row["source_name"], row["source_url"], serialized,
+                         hashlib.sha256(serialized.encode("utf-8")).hexdigest())
+                    )
                     inserted += 1
                 except sqlite3.IntegrityError:
                     skipped += 1
             db.commit()
     return {"dates_checked": days, "api_requests": requests,
-            "fixtures_inserted": inserted, "duplicates_skipped": skipped}
+            "unverified_fixtures_inserted": inserted, "duplicates_skipped": skipped}
 
 
 if __name__ == "__main__":
