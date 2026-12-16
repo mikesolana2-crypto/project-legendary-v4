@@ -9,7 +9,7 @@ from __future__ import annotations
 import argparse
 import json
 import sqlite3
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from audit.record_outcome import record
 from database.storage import initialize
@@ -22,6 +22,7 @@ def sync(database_path: str, client: ApiFootballClient | None = None) -> dict:
     initialize(database_path)
     client = client or ApiFootballClient()
     now = datetime.now(timezone.utc)
+    recent_cutoff = (now - timedelta(days=7)).isoformat().replace('+00:00', 'Z')
     with sqlite3.connect(database_path) as db:
         rows = db.execute(
             """SELECT f.id, f.kickoff_utc
