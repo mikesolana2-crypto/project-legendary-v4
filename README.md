@@ -6,18 +6,20 @@ A research-only football fixture analysis and prediction system. V4 is designed 
 
 - Research and paper evaluation only. No sportsbook connections, deposits, wager placement, or automated betting.
 - A probability is a model estimate, not a guarantee or betting recommendation.
-- No prediction is produced when fixture identity or required input data cannot be verified.
-- Historical performance is reported only from forecasts recorded before kickoff. Reconstructed post-match estimates are never counted as historical forecasts.
+- Unverified fixtures cannot receive forecasts or appear on the dashboard.
+- Historical performance includes only forecasts recorded before kickoff. Reconstructed post-match estimates are never counted as historical forecasts.
 
 ## Current components
 
-- Independent Poisson score model and 1X2, totals and BTTS probabilities.
-- SQLite schema for fixtures, source snapshots, forecasts and outcomes.
-- Append-only prediction records enforced by database triggers.
-- Strict fixture CSV intake with provenance and timestamp checks.
-- Forecast scoring primitives (Brier score and log loss).
-- FastAPI read-only dashboard, designed for mobile screens.
-- GitHub Actions tests on pushes and pull requests.
+- Independent Poisson score model: 1X2, Over/Under 2.5, BTTS.
+- SQLite fixture, source-snapshot, prediction and outcome storage.
+- Append-only prediction and source-snapshot records.
+- API-Football v3 fixture adapter with bounded request usage.
+- Manual independent fixture verification gate.
+- Forecast creation with pre-kickoff timestamp enforcement.
+- Sourced final-score recording and Brier/log-loss audit.
+- FastAPI read-only mobile dashboard and HTTP Basic authentication support.
+- GitHub Actions test workflow and Dockerfile.
 
 ## Run locally
 
@@ -29,68 +31,77 @@ pytest -q
 uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-Open http://127.0.0.1:8000. On Windows, activate with `.venv\\Scripts\\activate`.
+Open http://127.0.0.1:8000. Copy `.env.example` to `.env` for local settings. On Windows, activate with `.venv\\Scripts\\activate`.
 
-## Importing fixtures
+## Fixture provider
 
-The CSV must include these columns:
+The API-Football v3 adapter requires `API_FOOTBALL_KEY`. The provider currently advertises a free tier of 100 requests/day and 10 requests/minute; coverage and available data vary by competition and season. No paid plan is required for the adapter's basic fixture sync. The account and key must be created by the user; never commit the key.
 
-```text
-id,competition,home_team,away_team,kickoff_utc,source_name,source_url,retrieved_at_utc,verification_status
-```
-
-Timestamps must include a timezone (UTC is recommended); source URLs must use HTTPS. Only rows explicitly marked `verified` are accepted. This is a completeness/provenance gate, not proof that a source is authoritative. Only import fixtures after checking them against an official competition or club source.
+One date consumes one request:
 
 ```bash
-python -m app.import_fixtures fixtures.csv
+export API_FOOTBALL_KEY='your-key-in-environment-only'
+python -m providers.sync_fixtures --from 2026-12-17 --days 1
 ```
 
-## Dashboard endpoints
+Provider fixtures are deliberately stored as **unverified**. Check the fixture against an official league/club source, then promote it:
+
+```bash
+python -m providers.verify_fixture apifootball-123 "Official league site" https://official.example/fixture
+```
+
+Only independently verified fixtures appear on the dashboard or qualify for forecasts. Provider fixture sync currently collects schedules, not xG or full team statistics.
+
+## Forecast pipeline
+
+The baseline model is ready, but the expected-goal inputs are not automatically estimated from live team data yet. Callers must supply documented, pre-match expected goals and the input snapshot:
+
+```python
+from engine.forecast import create_forecast
+
+result = create_forecast(
+    database_path="legendary.sqlite3",
+    fixture_id="apifootball-123",
+    snapshot_payload={"description": "documented pre-match inputs"},
+    source_name="Official statistics source",
+    source_url="https://official.example/stats",
+    captured_at_utc="2026-12-16T12:00:00Z",
+    home_lambda=1.35,
+    away_lambda=0.95,
+)
+print(result)
+```
+
+The function rejects unverified fixtures and snapshots/forecasts at or after kickoff. Do not use example values as real team estimates.
+
+## Recording results and auditing
+
+After a match has finished, record its final score from a documented source:
+
+```bash
+python -m audit.record_outcome apifootball-123 2 1 "Official league site" https://official.example/result
+```
+
+The audit report is available at `GET /api/audit`. It reports Brier score and log loss for eligible pre-kickoff forecasts only. Lower scores are better; these metrics do not by themselves establish betting value.
+
+## Dashboard and security
 
 - `GET /` — mobile-friendly dashboard
 - `GET /api/health` — health status
-- `GET /api/dashboard` — verified fixtures and recorded forecasts
-- `GET /api/audit` — Brier score and log-loss report for eligible pre-kickoff forecasts
+- `GET /api/dashboard` — verified fixtures and forecasts
+- `GET /api/audit` — forecast performance report
 
-The dashboard is empty until real, source-verified data is imported. It does not fabricate demo matches or predictions. Dashboard data routes use HTTP Basic authentication when `DASHBOARD_USERNAME` and `DASHBOARD_PASSWORD` are configured. Set `APP_ENV=production` so the app refuses to serve dashboard data if credentials are missing. Keep passwords in the hosting provider's secret manager, not in Git.
+Set `DASHBOARD_USERNAME` and `DASHBOARD_PASSWORD` to enable HTTP Basic authentication. In production, set `APP_ENV=production`; the app refuses dashboard access if credentials are missing. Keep credentials in the hosting provider's secret manager, never in Git.
 
-## Data integrity rules
+## Container deployment
 
-- Store source name/URL and retrieval time for every imported record.
-- Store kickoff in UTC.
-- Reject ambiguous or unverified fixtures.
-- Store model version, input snapshot ID, creation time and probabilities together.
-- Never use post-match information to create a forecast labelled pre-match.
-- Keep provider credentials in environment variables; never commit secrets.
+A Dockerfile is included. A production host must provide a persistent writable volume mounted at `/data`, set `APP_ENV=production`, and configure dashboard credentials as platform secrets. Set `API_FOOTBALL_KEY` only if provider sync is enabled. Without persistent storage, SQLite data can disappear on restart or redeploy. No hosting account has been connected and no deployment has been performed.
 
-## Provider adapter and remaining setup
+## Remaining work
 
-An API-Football v3 fixture adapter is included. Its free tier currently advertises 100 requests/day and 10 requests/minute; competition coverage and available data vary by league and season. The adapter requires an API key in the `API_FOOTBALL_KEY` environment variable. Never commit this key. The free account requires the user to register and obtain the key; this repository does not create accounts or purchase plans.
-
-Example (one day = one API request):
-
-\`\`\`bash
-export API_FOOTBALL_KEY='your-key-in-environment-only'
-python -m providers.sync_fixtures --from 2026-12-17 --days 1
-\`\`\`
-
-Imported provider fixtures are deliberately marked **unverified**. Check each fixture against an official league/club source, then promote it with:
-
-\`\`\`bash
-python -m providers.verify_fixture apifootball-123 "Official league site" https://official.example/fixture
-\`\`\`
-
-Only independently verified fixtures appear on the dashboard or qualify for forecast creation. To create a forecast, the current `engine.forecast.create_forecast` function requires caller-supplied expected-goal values and a timestamped input snapshot; it does not fabricate team statistics. The current adapter collects fixtures, not xG or full team statistics. Automated team-form collection, scheduled runs and public hosting remain unfinished and require a provider key plus an approved persistent hosting target.
-
-## Roadmap
-
-- [x] Independent Poisson baseline and probability tests
-- [x] Append-only SQLite forecast log
-- [x] Fixture CSV intake and provenance checks
-- [x] Initial scoring functions
-- [x] Read-only mobile dashboard
-- [x] CI test workflow
-- [ ] Authoritative live fixture/statistics provider
-- [ ] Input snapshot capture and prediction creation pipeline
-- [ ] Result ingestion and full Brier/log-loss/calibration reporting
-- [ ] Scheduled collection and hosted dashboard
+- [ ] Automatically collect team form/statistics and derive expected goals from verified inputs.
+- [ ] Add automated result synchronization.
+- [ ] Complete calibration plots and segmented model evaluation.
+- [ ] Confirm a passing CI run after the Python import-path fix.
+- [ ] Connect a persistent hosting target and deploy the dashboard.
+- [ ] Add scheduled fixture/prediction jobs after provider credentials and hosting are configured.
