@@ -19,3 +19,16 @@ jobs:
       - run: python -m compileall -q app audit data database engine jobs providers
       - run: pytest -q
       - run: docker build -t project-legendary-v4:ci .
+      - name: Smoke-test container health endpoint
+        run: |
+          docker run -d --name legendary-smoke -p 8000:8000 -e APP_ENV=development -e LEGENDARY_DB=/tmp/legendary.sqlite3 project-legendary-v4:ci
+          for attempt in {1..20}; do
+            if curl --fail --silent http://127.0.0.1:8000/api/health; then
+              docker rm -f legendary-smoke
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs legendary-smoke
+          docker rm -f legendary-smoke
+          exit 1
