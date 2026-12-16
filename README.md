@@ -62,9 +62,24 @@ The dashboard is empty until real, source-verified data is imported. It does not
 - Never use post-match information to create a forecast labelled pre-match.
 - Keep provider credentials in environment variables; never commit secrets.
 
-## Not yet connected
+## Provider adapter and remaining setup
 
-There is no live fixture or statistics provider configured. A provider will be selected only after coverage, terms, rate limits and cost are reviewed. Automated scheduled collection and public hosting also require an approved provider and hosting configuration; no paid services or credentials are assumed.
+An API-Football v3 fixture adapter is included. Its free tier currently advertises 100 requests/day and 10 requests/minute; competition coverage and available data vary by league and season. The adapter requires an API key in the `API_FOOTBALL_KEY` environment variable. Never commit this key. The free account requires the user to register and obtain the key; this repository does not create accounts or purchase plans.
+
+Example (one day = one API request):
+
+\`\`\`bash
+export API_FOOTBALL_KEY='your-key-in-environment-only'
+python -m providers.sync_fixtures --from 2026-12-17 --days 1
+\`\`\`
+
+Imported provider fixtures are deliberately marked **unverified**. Check each fixture against an official league/club source, then promote it with:
+
+\`\`\`bash
+python -m providers.verify_fixture apifootball-123 "Official league site" https://official.example/fixture
+\`\`\`
+
+Only independently verified fixtures appear on the dashboard or qualify for forecast creation. The current adapter collects fixtures, not xG or full team statistics; the model must not pretend those fields exist. Automated team-form collection, scheduled runs and public hosting remain unfinished and require a provider key plus an approved hosting target.
 
 ## Roadmap
 
