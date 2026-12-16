@@ -28,7 +28,7 @@ def create_forecast(
     """Persist snapshot and forecast only when both precede kickoff."""
     captured = datetime.fromisoformat(captured_at_utc.replace("Z", "+00:00"))
     created = datetime.now(timezone.utc)
-    payload_text = json.dumps(snapshot_payload, sort_keys=True, separators=(",", ":"))
+    payload_text = json.dumps(snapshot_payload, sort_keys=True, separators=(",", ":"), allow_nan=False)
     digest = hashlib.sha256(payload_text.encode("utf-8")).hexdigest()
 
     with sqlite3.connect(database_path) as db:
