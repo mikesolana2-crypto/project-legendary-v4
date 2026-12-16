@@ -1,9 +1,11 @@
-"""Read-only dashboard API. It does not place or recommend wagers."""
+"""Read-only dashboard API with optional single-process daily research scheduler."""
 from __future__ import annotations
 
 import json
+import logging
 import os
 import secrets
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException
@@ -15,9 +17,60 @@ from database.storage import dashboard_data, initialize
 
 DB_PATH = os.getenv("LEGENDARY_DB", "legendary.sqlite3")
 security = HTTPBasic()
+logger = logging.getLogger("legendary.scheduler")
 initialize(DB_PATH)
-app = FastAPI(title="Project Legendary V4", version="0.1.0",
-              description="Research-only football forecast tracking.")
+
+
+def _run_daily_research() -> None:
+    """Scheduler callback; failures are logged without exposing secrets."""
+    try:
+        from jobs.daily_research import run
+        result = run(DB_PATH)
+        logger.info(
+            "Daily research finished: forecasts_created=%s outcomes_recorded=%s",
+            result.get("forecasts_created"),
+            (result.get("outcome_sync") or {}).get("outcomes_recorded"),
+        )
+    except Exception:
+        logger.exception("Daily research job failed")
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    scheduler = None
+    enabled = os.getenv("ENABLE_DAILY_RESEARCH", "false").lower() == "true"
+    if enabled and os.getenv("API_FOOTBALL_KEY"):
+        from apscheduler.schedulers.background import BackgroundScheduler
+        from apscheduler.triggers.cron import CronTrigger
+
+        scheduler = BackgroundScheduler(timezone="UTC")
+        scheduler.add_job(
+            _run_daily_research,
+            CronTrigger(hour=2, minute=15, timezone="UTC"),
+            id="legendary-daily-research",
+            replace_existing=True,
+            max_instances=1,
+            coalesce=True,
+            misfire_grace_time=3600,
+        )
+        scheduler.start()
+        logger.info("Daily research scheduler enabled for 02:15 UTC.")
+    elif enabled:
+        logger.warning("Daily research scheduler requested but API_FOOTBALL_KEY is missing.")
+
+    try:
+        yield
+    finally:
+        if scheduler is not None:
+            scheduler.shutdown(wait=False)
+
+
+app = FastAPI(
+    title="Project Legendary V4",
+    version="0.2.0",
+    description="Research-only football forecast tracking.",
+    lifespan=lifespan,
+)
 
 
 def require_dashboard_auth(credentials: HTTPBasicCredentials = Depends(security)):
