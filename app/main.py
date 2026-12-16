@@ -8,6 +8,7 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.responses import HTMLResponse
 from database.storage import dashboard_data, initialize
+from audit.report import build_report
 
 DB_PATH = os.getenv("LEGENDARY_DB", "legendary.sqlite3")
 initialize(DB_PATH)
@@ -26,6 +27,11 @@ def dashboard():
     for prediction in data["predictions"]:
         prediction["probabilities"] = json.loads(prediction.pop("probabilities_json"))
     return data
+
+
+@app.get("/api/audit")
+def audit():
+    return build_report(DB_PATH)
 
 
 @app.get("/", response_class=HTMLResponse)
