@@ -1,4 +1,5 @@
 import sqlite3
+from datetime import datetime, timedelta, timezone
 
 from audit.sync_outcomes import sync
 from database.storage import initialize
@@ -9,7 +10,7 @@ def test_sync_records_only_completed_scores(tmp_path):
     initialize(path)
     with sqlite3.connect(path) as db:
         db.execute("""INSERT INTO fixtures VALUES
-            ('apifootball-77','League','Home','Away','2020-01-01T12:00:00Z',
+            ('apifootball-77','League','Home','Away',(datetime.now(timezone.utc) - timedelta(days=1)).isoformat().replace('+00:00', 'Z'),
              'Official','https://official.example/f','2019-12-31T12:00:00Z','verified')""")
         db.execute("""INSERT INTO provider_fixture_metadata
             VALUES ('apifootball-77', 39, 2020, 10, 20)""")
