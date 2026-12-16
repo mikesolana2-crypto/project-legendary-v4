@@ -41,3 +41,11 @@ def test_rejects_post_kickoff_forecast(tmp_path):
     with pytest.raises(ValueError, match="snapshot_and_forecast_must_precede_kickoff"):
         create_forecast(db, "fx1", {}, "Official", "https://example.com",
                         "2099-01-02T12:00:00Z", 1.0, 1.0)
+
+
+def test_rejects_non_finite_snapshot_values(tmp_path):
+    db = setup_db(tmp_path / "test.db")
+    with pytest.raises(ValueError):
+        create_forecast(db, "fx1", {"bad": float("nan")}, "Official",
+                        "https://example.com/data",
+                        datetime.now(timezone.utc).isoformat(), 1.0, 1.0)
