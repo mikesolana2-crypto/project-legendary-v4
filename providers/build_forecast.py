@@ -1,0 +1,87 @@
+"""Fetch pre-match team stats and create a documented research forecast.
+
+Usage:
+  python -m providers.build_forecast apifootball-123 --database legendary.sqlite3
+
+This uses season venue-specific goals for/against, not provider xG. Fixtures
+must first be independently verified. Two provider calls are made per fixture.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sqlite3
+from datetime import datetime, timezone
+
+from database.storage import initialize
+from engine.expected_goals import estimate_expected_goals
+from engine.forecast import create_forecast
+from providers.api_football import ApiFootballClient
+
+
+def build(database_path: str, fixture_id: str, client: ApiFootballClient | None = None) -> dict:
+    initialize(database_path)
+    client = client or ApiFootballClient()
+    with sqlite3.connect(database_path) as db:
+        row = db.execute(
+            """SELECT f.kickoff_utc, f.verification_status, m.league_id, m.season,
+                      m.home_team_id, m.away_team_id
+               FROM fixtures f JOIN provider_fixture_metadata m ON m.fixture_id=f.id
+               WHERE f.id=?""",
+            (fixture_id,),
+        ).fetchone()
+    if row is None:
+        raise ValueError("fixture_or_provider_metadata_missing")
+    kickoff = datetime.fromisoformat(row[0].replace("Z", "+00:00"))
+    captured = datetime.now(timezone.utc)
+    if row[1] != "verified":
+        raise ValueError("fixture_not_verified")
+    if captured >= kickoff:
+        raise ValueError("fixture_already_started_or_kickoff_passed")
+
+    league_id, season, home_id, away_id = row[2], row[3], row[4], row[5]
+    home_response = client.team_statistics(league_id, season, home_id, captured.date().isoformat())
+    away_response = client.team_statistics(league_id, season, away_id, captured.date().isoformat())
+    home_stats = home_response.get("response")
+    away_stats = away_response.get("response")
+    if not isinstance(home_stats, dict) or not isinstance(away_stats, dict):
+        raise ValueError("team_statistics_unavailable_for_competition")
+    estimates = estimate_expected_goals(home_stats, away_stats)
+    snapshot = {
+        "provider": "API-Football",
+        "provider_endpoint": "teams/statistics",
+        "fixture_id": fixture_id,
+        "league_id": league_id,
+        "season": season,
+        "home_team_id": home_id,
+        "away_team_id": away_id,
+        "captured_at_utc": captured.isoformat().replace("+00:00", "Z"),
+        "estimator": estimates,
+        "home_team_statistics": home_stats,
+        "away_team_statistics": away_stats,
+    }
+    source_url = (
+        "https://v3.football.api-sports.io/teams/statistics"
+        f"?league={league_id}&season={season}&team={home_id}"
+        f"&date={captured.date().isoformat()}"
+    )
+    result = create_forecast(
+        database_path=database_path,
+        fixture_id=fixture_id,
+        snapshot_payload=snapshot,
+        source_name="API-Football team statistics (both teams)",
+        source_url=source_url,
+        captured_at_utc=captured.isoformat().replace("+00:00", "Z"),
+        home_lambda=estimates["home_lambda"],
+        away_lambda=estimates["away_lambda"],
+        model_version="goal-average-shrinkage-poisson-0.2.0",
+    )
+    return {"estimates": estimates, "forecast": result}
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("fixture_id")
+    parser.add_argument("--database", default="legendary.sqlite3")
+    args = parser.parse_args()
+    print(json.dumps(build(args.database, args.fixture_id), indent=2))
