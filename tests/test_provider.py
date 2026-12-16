@@ -19,3 +19,17 @@ def test_provider_fixture_is_unverified_until_independent_check(monkeypatch):
     assert rows[0]["verification_status"] == "unverified"
     assert rows[0]["home_team"] == "Alpha"
     assert rows[0]["away_team"] == "Beta"
+
+
+def test_team_statistics_endpoint_uses_pre_match_cutoff(monkeypatch):
+    client = ApiFootballClient(api_key="test-key")
+    seen = {}
+    monkeypatch.setattr(client, "get", lambda endpoint, params: seen.update(
+        endpoint=endpoint, params=params
+    ) or {"response": {"fixtures": {"played": {"home": 4}}}})
+    result = client.team_statistics(39, 2026, 33, "2026-12-15")
+    assert result["response"]["fixtures"]["played"]["home"] == 4
+    assert seen == {
+        "endpoint": "teams/statistics",
+        "params": {"league": 39, "season": 2026, "team": 33, "date": "2026-12-15"},
+    }
