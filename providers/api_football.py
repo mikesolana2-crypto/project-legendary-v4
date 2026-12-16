@@ -1,16 +1,14 @@
 """API-Football v3 adapter.
 
-Requires API_FOOTBALL_KEY in the environment. The free tier is limited to
-100 requests/day and 10 requests/minute; callers must cache and throttle.
-Competition-level coverage varies, so the provider's coverage flags must be
-checked before using statistics as model inputs.
+Requires API_FOOTBALL_KEY in the environment. The provider's free plan has
+request quotas; check current account limits before scheduling calls.
+Competition-level coverage varies, so callers must validate response data.
 """
 from __future__ import annotations
 
 import json
 import os
 import time
-from datetime import datetime, timezone
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
@@ -30,7 +28,6 @@ class ApiFootballClient:
         self._last_request = 0.0
 
     def get(self, endpoint: str, params: dict) -> dict:
-        # Stay below the free-plan per-minute limit.
         elapsed = time.monotonic() - self._last_request
         if elapsed < 6.2:
             time.sleep(6.2 - elapsed)
@@ -45,7 +42,6 @@ class ApiFootballClient:
             raise ProviderError(f"API-Football HTTP {exc.code}") from exc
         except (URLError, TimeoutError, json.JSONDecodeError) as exc:
             raise ProviderError(f"API-Football request failed: {exc}") from exc
-
         errors = body.get("errors")
         if errors:
             raise ProviderError(f"API-Football returned errors: {errors}")
@@ -53,7 +49,6 @@ class ApiFootballClient:
 
     def fixtures_for_date(self, date: str) -> list[dict]:
         body = self.get("fixtures", {"date": date, "timezone": "UTC"})
-        now = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
         source_url = f"{BASE_URL}/fixtures?date={date}&timezone=UTC"
         fixtures = []
         for item in body.get("response", []):
@@ -67,7 +62,12 @@ class ApiFootballClient:
             home_name = home.get("name")
             away_name = away.get("name")
             competition = league.get("name")
-            if not all((fixture_id, kickoff, home_name, away_name, competition)):
+            league_id = league.get("id")
+            season = league.get("season")
+            home_id = home.get("id")
+            away_id = away.get("id")
+            if not all((fixture_id, kickoff, home_name, away_name, competition,
+                        league_id, season, home_id, away_id)):
                 continue
             fixtures.append({
                 "id": f"apifootball-{fixture_id}",
@@ -77,11 +77,20 @@ class ApiFootballClient:
                 "kickoff_utc": kickoff,
                 "source_name": "API-Football",
                 "source_url": source_url,
-                "retrieved_at_utc": now,
+                "retrieved_at_utc": __import__("datetime").datetime.now(
+                    __import__("datetime").timezone.utc
+                ).isoformat().replace("+00:00", "Z"),
                 "verification_status": "unverified",
                 "provider_fixture_id": str(fixture_id),
-                "provider_league_id": league.get("id"),
-                "season": league.get("season"),
-                "status": (fixture.get("status") or {}).get("short"),
+                "provider_league_id": int(league_id),
+                "season": int(season),
+                "provider_home_team_id": int(home_id),
+                "provider_away_team_id": int(away_id),
             })
         return fixtures
+
+    def team_statistics(self, league_id: int, season: int, team_id: int, date: str) -> dict:
+        """Return team statistics limited to the requested YYYY-MM-DD cutoff."""
+        return self.get("teams/statistics", {
+            "league": league_id, "season": season, "team": team_id, "date": date
+        })
