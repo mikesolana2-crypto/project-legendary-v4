@@ -29,7 +29,7 @@ A research-only football fixture analysis and prediction system. V4 is designed 
 ```bash
 python -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements.txt -r requirements-dev.txt
 pytest -q
 uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
