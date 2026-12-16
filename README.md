@@ -53,7 +53,7 @@ Provider fixtures are deliberately stored as **unverified**. The sync also store
 python -m providers.verify_fixture apifootball-123 "Official league site" https://official.example/fixture
 ```
 
-Only independently verified fixtures appear on the dashboard or qualify for forecasts. Provider fixture sync currently collects schedules, not xG or full team statistics.
+Only independently verified fixtures appear on the dashboard or qualify for forecasts. Fixture sync collects schedules and IDs; the separate team-statistics adapter retrieves venue-specific goals-for/goals-against averages. Competition coverage is not guaranteed.
 
 ## Forecast pipeline
 
@@ -114,7 +114,7 @@ Set `DASHBOARD_USERNAME` and `DASHBOARD_PASSWORD` to enable HTTP Basic authentic
 
 ## Container deployment
 
-A Dockerfile is included. A production host must provide a persistent writable volume mounted at `/data`, set `APP_ENV=production`, and configure dashboard credentials as platform secrets. Set `API_FOOTBALL_KEY` only if provider sync is enabled. Without persistent storage, SQLite data can disappear on restart or redeploy. No hosting account has been connected and no deployment has been performed.
+A Dockerfile is included. A production host must provide a persistent writable volume mounted at `/data`, set `APP_ENV=production`, and configure dashboard credentials as platform secrets. Set `API_FOOTBALL_KEY` only if provider sync is enabled. Without persistent storage, SQLite data can disappear on restart or redeploy. The Render workspace is connected, but no services have been created and no deployment has been performed.
 
 ## Remaining work
 
