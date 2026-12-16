@@ -85,7 +85,7 @@ The function rejects unverified fixtures and snapshots/forecasts at or after kic
 
 ## Scheduled daily research
 
-After setting `API_FOOTBALL_KEY`, run the daily orchestration command from a scheduled host:
+After setting `API_FOOTBALL_KEY`, you can run the daily orchestration command manually from a scheduled host. The web app also supports an optional built-in scheduler when `ENABLE_DAILY_RESEARCH=true` is set; it runs once daily at 02:15 UTC when the app process is alive:
 
 ```bash
 python -m jobs.daily_research --database /data/legendary.sqlite3 --fixture-days 3 --max-forecasts 20
@@ -110,7 +110,7 @@ The audit report is available at `GET /api/audit`. It reports Brier score and lo
 - `GET /api/dashboard` — verified fixtures and forecasts
 - `GET /api/audit` — forecast performance report
 
-Set `DASHBOARD_USERNAME` and `DASHBOARD_PASSWORD` to enable HTTP Basic authentication. In production, set `APP_ENV=production`; the app refuses dashboard access if credentials are missing. Keep credentials in the hosting provider's secret manager, never in Git.
+Set `DASHBOARD_USERNAME` and `DASHBOARD_PASSWORD` to enable HTTP Basic authentication. Set `ENABLE_DAILY_RESEARCH=true` to activate the in-process 02:15 UTC scheduler; it remains disabled unless explicitly enabled and an API key is present. In production, set `APP_ENV=production`; the app refuses dashboard access if credentials are missing. Keep credentials in the hosting provider's secret manager, never in Git.
 
 ## Container deployment
 
@@ -123,5 +123,5 @@ A Dockerfile is included. A production host must provide a persistent writable v
 - [x] Add automated result synchronization for completed API-Football fixtures.
 - [ ] Complete calibration plots and segmented model evaluation.
 - [x] Confirm a passing CI run after the Python import-path fix.
-- [ ] Connect a persistent hosting target and deploy the dashboard.
+- [ ] Connect a persistent hosting target and deploy the dashboard. Render requires a paid web service for a persistent disk; the estimated smallest service is about $7/month plus $0.25/month for a 1 GB disk, subject to current pricing.
 - [x] Add a daily orchestration command; it still needs a scheduled host, provider key and independently verified fixtures.
