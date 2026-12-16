@@ -30,6 +30,7 @@ def sync(start: date, days: int, database_path: str = "legendary.sqlite3") -> di
         requests += 1
         with sqlite3.connect(database_path) as db:
             for row in rows:
+                db.execute("SAVEPOINT fixture_record")
                 provider_id = row.pop("provider_fixture_id")
                 row.pop("provider_league_id", None)
                 row.pop("season", None)
@@ -56,7 +57,10 @@ def sync(start: date, days: int, database_path: str = "legendary.sqlite3") -> di
                          hashlib.sha256(serialized.encode("utf-8")).hexdigest())
                     )
                     inserted += 1
+                    db.execute("RELEASE SAVEPOINT fixture_record")
                 except sqlite3.IntegrityError:
+                    db.execute("ROLLBACK TO SAVEPOINT fixture_record")
+                    db.execute("RELEASE SAVEPOINT fixture_record")
                     skipped += 1
             db.commit()
     return {"dates_checked": days, "api_requests": requests,
