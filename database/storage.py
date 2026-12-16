@@ -29,10 +29,22 @@ def dashboard_data(database_path: str = "legendary.sqlite3") -> dict:
             ORDER BY kickoff_utc
             LIMIT 100
         """)]
+        verification_queue = [dict(row) for row in db.execute("""
+            SELECT id, competition, home_team, away_team, kickoff_utc,
+                   source_name, source_url
+            FROM fixtures
+            WHERE verification_status = 'unverified'
+            ORDER BY kickoff_utc
+            LIMIT 100
+        """)]
         predictions = [dict(row) for row in db.execute("""
             SELECT p.id, p.fixture_id, p.created_at_utc, p.model_version,
                    p.probabilities_json, f.home_team, f.away_team, f.kickoff_utc
             FROM predictions p JOIN fixtures f ON f.id = p.fixture_id
             ORDER BY p.created_at_utc DESC LIMIT 100
         """)]
-    return {"fixtures": fixtures, "predictions": predictions}
+    return {
+        "fixtures": fixtures,
+        "verification_queue": verification_queue,
+        "predictions": predictions,
+    }
