@@ -18,10 +18,10 @@ from database.storage import initialize
 from providers.api_football import ApiFootballClient
 
 
-def sync(start: date, days: int, database_path: str = "legendary.sqlite3") -> dict:
+def sync(start: date, days: int, database_path: str = "legendary.sqlite3", client: ApiFootballClient | None = None) -> dict:
     if days < 1 or days > 7:
         raise ValueError("days must be between 1 and 7 to protect the provider quota")
-    client = ApiFootballClient()
+    client = client or ApiFootballClient()
     initialize(database_path)
     inserted = skipped = requests = 0
     for offset in range(days):
