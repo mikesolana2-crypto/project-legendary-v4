@@ -32,8 +32,10 @@ def sync(start: date, days: int, database_path: str = "legendary.sqlite3") -> di
             for row in rows:
                 db.execute("SAVEPOINT fixture_record")
                 provider_id = row.pop("provider_fixture_id")
-                row.pop("provider_league_id", None)
-                row.pop("season", None)
+                league_id = row.pop("provider_league_id")
+                season = row.pop("season")
+                home_team_id = row.pop("provider_home_team_id")
+                away_team_id = row.pop("provider_away_team_id")
                 row.pop("status", None)
                 try:
                     db.execute(
@@ -46,7 +48,18 @@ def sync(start: date, days: int, database_path: str = "legendary.sqlite3") -> di
                             "source_name", "source_url", "retrieved_at_utc", "verification_status"
                         ))
                     )
-                    snapshot_payload = {**row, "provider_fixture_id": provider_id}
+                    db.execute(
+                        """INSERT INTO provider_fixture_metadata
+                        (fixture_id, league_id, season, home_team_id, away_team_id)
+                        VALUES (?, ?, ?, ?, ?)""",
+                        (row["id"], league_id, season, home_team_id, away_team_id),
+                    )
+                    snapshot_payload = {
+                        **row, "provider_fixture_id": provider_id,
+                        "provider_league_id": league_id, "season": season,
+                        "provider_home_team_id": home_team_id,
+                        "provider_away_team_id": away_team_id,
+                    }
                     serialized = json.dumps(snapshot_payload, sort_keys=True, separators=(",", ":"))
                     db.execute(
                         """INSERT INTO data_snapshots
