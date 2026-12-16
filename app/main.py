@@ -10,6 +10,9 @@ from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.responses import HTMLResponse
+from pydantic import BaseModel, Field
+
+from providers.verify_fixture import verify as verify_fixture_record
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 
 from audit.report import build_report
@@ -90,6 +93,20 @@ def require_dashboard_auth(credentials: HTTPBasicCredentials = Depends(security)
             headers={"WWW-Authenticate": "Basic"},
         )
     return True
+
+
+class FixtureVerificationRequest(BaseModel):
+    source_name: str = Field(min_length=2, max_length=200)
+    source_url: str = Field(min_length=10, max_length=2048)
+
+
+@app.post("/api/fixtures/{fixture_id}/verify", dependencies=[Depends(require_dashboard_auth)])
+def verify_fixture_endpoint(fixture_id: str, request: FixtureVerificationRequest):
+    try:
+        verify_fixture_record(DB_PATH, fixture_id, request.source_name, request.source_url)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"fixture_id": fixture_id, "verification_status": "verified"}
 
 
 @app.get("/api/health")
