@@ -69,3 +69,22 @@ def test_fixture_sync_persists_provider_metadata(tmp_path, monkeypatch):
             "FROM provider_fixture_metadata WHERE fixture_id='apifootball-321'"
         ).fetchone()
     assert metadata == (39, 2026, 10, 20)
+
+
+
+def test_dashboard_data_separates_unverified_fixtures(tmp_path):
+    import sqlite3
+    from database.storage import dashboard_data, initialize
+
+    path = str(tmp_path / "dashboard.db")
+    initialize(path)
+    with sqlite3.connect(path) as db:
+        db.execute("""INSERT INTO fixtures VALUES
+        ('verified','League','A','B','2027-01-01T00:00:00Z','Official',
+         'https://official.example/v','2026-12-31T00:00:00Z','verified')""")
+        db.execute("""INSERT INTO fixtures VALUES
+        ('unverified','League','C','D','2027-01-02T00:00:00Z','Provider',
+         'https://provider.example/u','2026-12-31T00:00:00Z','unverified')""")
+    data = dashboard_data(path)
+    assert [row["id"] for row in data["fixtures"]] == ["verified"]
+    assert [row["id"] for row in data["verification_queue"]] == ["unverified"]
