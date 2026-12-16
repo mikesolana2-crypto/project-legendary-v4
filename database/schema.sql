@@ -57,3 +57,17 @@ BEFORE DELETE ON predictions
 BEGIN
     SELECT RAISE(ABORT, 'prediction records are immutable');
 END;
+
+
+-- Source snapshots are immutable evidence for the exact inputs used.
+CREATE TRIGGER IF NOT EXISTS snapshots_no_update
+BEFORE UPDATE ON data_snapshots
+BEGIN
+    SELECT RAISE(ABORT, 'source snapshots are immutable');
+END;
+
+CREATE TRIGGER IF NOT EXISTS snapshots_no_delete
+BEFORE DELETE ON data_snapshots
+BEGIN
+    SELECT RAISE(ABORT, 'source snapshots are immutable');
+END;
