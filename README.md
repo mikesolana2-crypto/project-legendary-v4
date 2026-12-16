@@ -15,6 +15,8 @@ A research-only football fixture analysis and prediction system. V4 is designed 
 - SQLite fixture, source-snapshot, prediction and outcome storage.
 - Append-only prediction and source-snapshot records.
 - API-Football v3 fixture adapter with bounded request usage.
+- API-Football team-statistics adapter and pre-match venue goal-rate estimator with transparent shrinkage.
+- Forecast command that requires a verified fixture and uses a date cutoff that excludes same-day match data.
 - Manual independent fixture verification gate.
 - Forecast creation with pre-kickoff timestamp enforcement.
 - Sourced final-score recording and Brier/log-loss audit.
@@ -44,7 +46,7 @@ export API_FOOTBALL_KEY='your-key-in-environment-only'
 python -m providers.sync_fixtures --from 2026-12-17 --days 1
 ```
 
-Provider fixtures are deliberately stored as **unverified**. Check the fixture against an official league/club source, then promote it:
+Provider fixtures are deliberately stored as **unverified**. The sync also stores provider league/season/team IDs for later statistics retrieval. Check the fixture against an official league/club source, then promote it:
 
 ```bash
 python -m providers.verify_fixture apifootball-123 "Official league site" https://official.example/fixture
@@ -54,7 +56,13 @@ Only independently verified fixtures appear on the dashboard or qualify for fore
 
 ## Forecast pipeline
 
-The baseline model is ready, but the expected-goal inputs are not automatically estimated from live team data yet. Callers must supply documented, pre-match expected goals and the input snapshot:
+The baseline now includes an automated goal-rate estimate from API-Football team statistics. It uses home/away goals-for and goals-against averages, then shrinks small samples toward a documented 1.35 goals-per-team prior. This is a goal-based proxy, **not provider xG**. It requires competition coverage and enough home/away matches. A same-day fixture uses yesterday as the statistics cutoff to avoid same-day leakage. After independently verifying a fixture, run:
+
+```bash
+python -m providers.build_forecast apifootball-123 --database legendary.sqlite3
+```
+
+For controlled experiments, the lower-level function still accepts caller-supplied expected goals:
 
 ```python
 from engine.forecast import create_forecast
@@ -99,9 +107,10 @@ A Dockerfile is included. A production host must provide a persistent writable v
 
 ## Remaining work
 
-- [ ] Automatically collect team form/statistics and derive expected goals from verified inputs.
+- [x] Collect venue-specific team goal statistics and derive transparent expected-goal estimates from verified pre-match inputs.
+- [ ] Add cached form, xG/xGA where competition coverage supports it, injuries and confirmed lineups.
 - [ ] Add automated result synchronization.
 - [ ] Complete calibration plots and segmented model evaluation.
-- [ ] Confirm a passing CI run after the Python import-path fix.
+- [x] Confirm a passing CI run after the Python import-path fix.
 - [ ] Connect a persistent hosting target and deploy the dashboard.
 - [ ] Add scheduled fixture/prediction jobs after provider credentials and hosting are configured.
