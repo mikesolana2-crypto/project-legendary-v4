@@ -1,4 +1,4 @@
-"""Read-only dashboard API with optional single-process daily research scheduler."""
+"""Authenticated research dashboard API with manual fixture verification and scheduler."""
 from __future__ import annotations
 
 import json
@@ -11,9 +11,9 @@ from pathlib import Path
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
+from fastapi.security import HTTPBasic, HTTPBasicCredentials
 
 from providers.verify_fixture import verify as verify_fixture_record
-from fastapi.security import HTTPBasic, HTTPBasicCredentials
 
 from audit.report import build_report
 from database.storage import dashboard_data, initialize
