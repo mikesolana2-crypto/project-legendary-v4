@@ -33,3 +33,39 @@ def test_team_statistics_endpoint_uses_pre_match_cutoff(monkeypatch):
         "endpoint": "teams/statistics",
         "params": {"league": 39, "season": 2026, "team": 33, "date": "2026-12-15"},
     }
+
+
+def test_fixture_sync_persists_provider_metadata(tmp_path, monkeypatch):
+    from datetime import date
+    import sqlite3
+    from providers import sync_fixtures
+
+    class FakeClient:
+        def fixtures_for_date(self, day):
+            return [{
+                "id": "apifootball-321",
+                "competition": "Test League",
+                "home_team": "Alpha",
+                "away_team": "Beta",
+                "kickoff_utc": "2027-01-01T15:00:00+00:00",
+                "source_name": "API-Football",
+                "source_url": "https://v3.football.api-sports.io/fixtures?date=2027-01-01",
+                "retrieved_at_utc": "2026-12-31T10:00:00Z",
+                "verification_status": "unverified",
+                "provider_fixture_id": "321",
+                "provider_league_id": 39,
+                "season": 2026,
+                "provider_home_team_id": 10,
+                "provider_away_team_id": 20,
+            }]
+
+    monkeypatch.setattr(sync_fixtures, "ApiFootballClient", FakeClient)
+    database = str(tmp_path / "sync.db")
+    result = sync_fixtures.sync(date(2027, 1, 1), 1, database)
+    assert result["unverified_fixtures_inserted"] == 1
+    with sqlite3.connect(database) as db:
+        metadata = db.execute(
+            "SELECT league_id, season, home_team_id, away_team_id "
+            "FROM provider_fixture_metadata WHERE fixture_id='apifootball-321'"
+        ).fetchone()
+    assert metadata == (39, 2026, 10, 20)
