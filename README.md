@@ -50,8 +50,9 @@ python -m app.import_fixtures fixtures.csv
 - `GET /` — mobile-friendly dashboard
 - `GET /api/health` — health status
 - `GET /api/dashboard` — verified fixtures and recorded forecasts
+- `GET /api/audit` — Brier score and log-loss report for eligible pre-kickoff forecasts
 
-The dashboard is empty until real, source-verified data is imported. It does not fabricate demo matches or predictions.
+The dashboard is empty until real, source-verified data is imported. It does not fabricate demo matches or predictions. Dashboard data routes use HTTP Basic authentication when `DASHBOARD_USERNAME` and `DASHBOARD_PASSWORD` are configured. Set `APP_ENV=production` so the app refuses to serve dashboard data if credentials are missing. Keep passwords in the hosting provider's secret manager, not in Git.
 
 ## Data integrity rules
 
@@ -79,7 +80,7 @@ Imported provider fixtures are deliberately marked **unverified**. Check each fi
 python -m providers.verify_fixture apifootball-123 "Official league site" https://official.example/fixture
 \`\`\`
 
-Only independently verified fixtures appear on the dashboard or qualify for forecast creation. The current adapter collects fixtures, not xG or full team statistics; the model must not pretend those fields exist. Automated team-form collection, scheduled runs and public hosting remain unfinished and require a provider key plus an approved hosting target.
+Only independently verified fixtures appear on the dashboard or qualify for forecast creation. To create a forecast, the current `engine.forecast.create_forecast` function requires caller-supplied expected-goal values and a timestamped input snapshot; it does not fabricate team statistics. The current adapter collects fixtures, not xG or full team statistics. Automated team-form collection, scheduled runs and public hosting remain unfinished and require a provider key plus an approved persistent hosting target.
 
 ## Roadmap
 
