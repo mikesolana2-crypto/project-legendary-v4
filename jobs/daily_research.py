@@ -28,7 +28,7 @@ def run(database_path: str, fixture_days: int = 3, max_forecasts: int = 20) -> d
     initialize(database_path)
     client = ApiFootballClient()
     today = datetime.now(timezone.utc).date()
-    fixture_sync = sync_fixtures(today, fixture_days, database_path)
+    fixture_sync = sync_fixtures(today, fixture_days, database_path, client=client)
 
     now = datetime.now(timezone.utc)
     horizon = now + timedelta(days=7)
