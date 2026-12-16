@@ -23,8 +23,8 @@ from providers.sync_fixtures import sync as sync_fixtures
 def run(database_path: str, fixture_days: int = 3, max_forecasts: int = 20) -> dict:
     if not 1 <= fixture_days <= 7:
         raise ValueError("fixture_days must be between 1 and 7")
-    if not 1 <= max_forecasts <= 30:
-        raise ValueError("max_forecasts must be between 1 and 30")
+    if not 1 <= max_forecasts <= 25:
+        raise ValueError("max_forecasts must be between 1 and 25 to protect the 100-request daily quota")
     initialize(database_path)
     client = ApiFootballClient()
     today = datetime.now(timezone.utc).date()
