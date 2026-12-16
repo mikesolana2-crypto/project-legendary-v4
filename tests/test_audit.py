@@ -45,3 +45,19 @@ def test_source_snapshots_are_immutable(tmp_path):
             db.execute("UPDATE data_snapshots SET payload_json='changed' WHERE id='s2'")
         with pytest.raises(sqlite3.IntegrityError):
             db.execute("DELETE FROM data_snapshots WHERE id='s2'")
+
+
+
+def test_recorded_outcomes_are_immutable(tmp_path):
+    db_path = str(tmp_path / "outcome-immutable.db")
+    initialize(db_path)
+    with sqlite3.connect(db_path) as db:
+        db.execute("""INSERT INTO fixtures VALUES
+        ('f3','League','Home','Away','2099-01-01T00:00:00Z','Source',
+         'https://example.com/f','2098-12-31T00:00:00Z','verified')""")
+        db.execute("""INSERT INTO outcomes VALUES
+        ('f3','2099-01-02T00:00:00Z',1,0,'Official','https://example.com/result')""")
+        with pytest.raises(sqlite3.IntegrityError):
+            db.execute("UPDATE outcomes SET home_goals=9 WHERE fixture_id='f3'")
+        with pytest.raises(sqlite3.IntegrityError):
+            db.execute("DELETE FROM outcomes WHERE fixture_id='f3'")
