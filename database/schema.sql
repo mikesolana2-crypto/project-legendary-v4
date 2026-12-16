@@ -1,0 +1,59 @@
+PRAGMA foreign_keys = ON;
+
+CREATE TABLE IF NOT EXISTS fixtures (
+    id TEXT PRIMARY KEY,
+    competition TEXT NOT NULL,
+    home_team TEXT NOT NULL,
+    away_team TEXT NOT NULL,
+    kickoff_utc TEXT NOT NULL,
+    source_name TEXT NOT NULL,
+    source_url TEXT NOT NULL,
+    retrieved_at_utc TEXT NOT NULL,
+    verification_status TEXT NOT NULL CHECK (verification_status IN ('verified', 'unverified')),
+    CHECK (home_team <> away_team)
+);
+
+CREATE TABLE IF NOT EXISTS data_snapshots (
+    id TEXT PRIMARY KEY,
+    fixture_id TEXT NOT NULL REFERENCES fixtures(id),
+    captured_at_utc TEXT NOT NULL,
+    source_name TEXT NOT NULL,
+    source_url TEXT NOT NULL,
+    payload_json TEXT NOT NULL,
+    content_sha256 TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS predictions (
+    id TEXT PRIMARY KEY,
+    fixture_id TEXT NOT NULL REFERENCES fixtures(id),
+    snapshot_id TEXT NOT NULL REFERENCES data_snapshots(id),
+    created_at_utc TEXT NOT NULL,
+    model_version TEXT NOT NULL,
+    home_lambda REAL NOT NULL CHECK (home_lambda >= 0),
+    away_lambda REAL NOT NULL CHECK (away_lambda >= 0),
+    probabilities_json TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'superseded'))
+);
+
+CREATE TABLE IF NOT EXISTS outcomes (
+    fixture_id TEXT PRIMARY KEY REFERENCES fixtures(id),
+    recorded_at_utc TEXT NOT NULL,
+    home_goals INTEGER NOT NULL CHECK (home_goals >= 0),
+    away_goals INTEGER NOT NULL CHECK (away_goals >= 0),
+    source_name TEXT NOT NULL,
+    source_url TEXT NOT NULL
+);
+
+-- Forecasts are append-only. A new forecast can supersede an old one by
+-- inserting a new row; historical forecast records cannot be edited/deleted.
+CREATE TRIGGER IF NOT EXISTS predictions_no_update
+BEFORE UPDATE ON predictions
+BEGIN
+    SELECT RAISE(ABORT, 'prediction records are immutable');
+END;
+
+CREATE TRIGGER IF NOT EXISTS predictions_no_delete
+BEFORE DELETE ON predictions
+BEGIN
+    SELECT RAISE(ABORT, 'prediction records are immutable');
+END;
