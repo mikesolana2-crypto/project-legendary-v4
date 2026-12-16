@@ -17,7 +17,7 @@ A research-only football fixture analysis and prediction system. V4 is designed 
 - API-Football v3 fixture adapter with bounded request usage.
 - API-Football team-statistics adapter and pre-match venue goal-rate estimator with transparent shrinkage.
 - Forecast command that requires a verified fixture and uses a date cutoff that excludes same-day match data.
-- Manual independent fixture verification gate.
+- Manual independent fixture verification gate, including an authenticated dashboard review queue.
 - Forecast creation with pre-kickoff timestamp enforcement.
 - Sourced final-score recording, API-Football result synchronization and Brier/log-loss audit.
 - Daily orchestration command for fixture sync, verified-fixture forecasts and completed results.
@@ -107,7 +107,8 @@ The audit report is available at `GET /api/audit`. It reports Brier score and lo
 
 - `GET /` — mobile-friendly dashboard
 - `GET /api/health` — health status
-- `GET /api/dashboard` — verified fixtures and forecasts
+- `GET /api/dashboard` — verified fixtures, forecasts and unverified review queue
+- `POST /api/fixtures/{fixture_id}/verify` — submit the official source name and HTTPS URL after manually confirming a fixture
 - `GET /api/audit` — forecast performance report
 
 Set `DASHBOARD_USERNAME` and `DASHBOARD_PASSWORD` to enable HTTP Basic authentication. Set `ENABLE_DAILY_RESEARCH=true` to activate the in-process 02:15 UTC scheduler; it remains disabled unless explicitly enabled and an API key is present. In production, set `APP_ENV=production`; the app refuses dashboard access if credentials are missing. Keep credentials in the hosting provider's secret manager, never in Git.
@@ -121,7 +122,7 @@ A Dockerfile is included. A production host must provide a persistent writable v
 - [x] Collect venue-specific team goal statistics and derive transparent expected-goal estimates from verified pre-match inputs.
 - [ ] Add cached form, xG/xGA where competition coverage supports it, injuries and confirmed lineups.
 - [x] Add automated result synchronization for completed API-Football fixtures.
-- [ ] Complete calibration plots and segmented model evaluation.
-- [x] Confirm a passing CI run after the Python import-path fix.
+- [x] Add probability calibration bins and model/competition-segment audit metrics.
+- [x] Confirm a passing CI run after the Python import-path fix; CI also compiles modules and builds the Docker image.
 - [ ] Connect a persistent hosting target and deploy the dashboard. Render requires a paid web service for a persistent disk; the estimated smallest service is about $7/month plus $0.25/month for a 1 GB disk, subject to current pricing.
 - [x] Add a daily orchestration command; it still needs a scheduled host, provider key and independently verified fixtures.
