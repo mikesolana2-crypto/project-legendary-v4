@@ -56,7 +56,7 @@ def test_cross_provider_matches_accent_and_club_suffix_variants(tmp_path):
     assert report["available"] is True
     assert report["summary"]["matched"] == 1
     assert report["matches"][0]["match_status"] == "matched"
-    assert report["matches"][0]["status_comparison"] == "different"
+    assert report["matches"][0]["status_comparison"] == "same"
     assert report["matches"][0]["verification_status"] == "not_changed"
 
 
@@ -90,3 +90,35 @@ def test_cross_provider_missing_database_is_reported_without_error(tmp_path):
     report = build_cross_provider_report(tmp_path / "missing-core.db", tmp_path / "missing-stage.db")
     assert report["available"] is False
     assert report["status"] == "STAGING_OR_CORE_DATABASE_NOT_FOUND"
+
+
+def test_provider_finished_status_aliases_are_equivalent(tmp_path):
+    core, staging = tmp_path / "core.db", tmp_path / "staging.db"
+    _core(core)
+    _staging(staging, status="finished", score={"home": 2, "away": 1})
+    with sqlite3.connect(core) as db:
+        db.execute("UPDATE data_snapshots SET payload_json=? WHERE id='snap-1'", (
+            json.dumps({"response": [{
+                "fixture": {"status": {"short": "FT"}},
+                "teams": {"home": {"name": "Qarabag"}, "away": {"name": "Kapaz"}},
+                "goals": {"home": 2, "away": 1},
+            }]}),
+        ))
+    report = build_cross_provider_report(core, staging)
+    assert report["matches"][0]["status_comparison"] == "same"
+    assert report["matches"][0]["result_comparison"] == "agree"
+
+
+def test_openfoot_fixture_is_not_matched_twice(tmp_path):
+    core, staging = tmp_path / "core.db", tmp_path / "staging.db"
+    _core(core)
+    with sqlite3.connect(core) as db:
+        db.execute("INSERT INTO fixtures VALUES (?,?,?,?,?,?,?,?,?)",
+                   ("api-2", "Premyer Liqa", "Qarabag", "Kapaz",
+                    "2026-12-17T14:30:00Z", "API-Football", "https://provider.example",
+                    "2026-12-17T09:00:00Z", "unverified"))
+    _staging(staging)
+    report = build_cross_provider_report(core, staging)
+    assert report["summary"]["matched"] == 1
+    assert report["summary"]["unmatched_api"] == 1
+    assert report["summary"]["unmatched_openfoot"] == 0
