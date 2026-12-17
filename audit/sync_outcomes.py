@@ -21,6 +21,8 @@ FINAL_STATUSES = {"FT", "AET", "PEN"}
 def _provider_fixture_matches(item: dict, provider_id: int, kickoff_text: str,
                               home_team_id: int, away_team_id: int) -> bool:
     """Reject scores unless the response identifies the exact stored fixture."""
+    if not isinstance(item, dict):
+        return False
     fixture = item.get("fixture")
     teams = item.get("teams")
     if not isinstance(fixture, dict) or not isinstance(teams, dict):
