@@ -219,7 +219,7 @@ def fetch_all_pages(client: OpenFootClient, competition: str, season: str, max_p
         meta = payload.get("meta")
         pagination = meta.get("pagination") if isinstance(meta, dict) else None
         next_cursor = pagination.get("next_cursor") if isinstance(pagination, dict) else None
-        if not next_cursor:
+        if next_cursor is None or next_cursor == "":
             return pages
         if not isinstance(next_cursor, str) or next_cursor in seen_cursors or next_cursor == cursor:
             raise OpenFootError("OpenFoot pagination cursor repeated or was invalid.")
@@ -254,14 +254,20 @@ def main() -> int:
             for _, payload in pages
             if isinstance(payload.get("meta"), dict)
         ]
-        count_mismatch = (
+        valid_expected_total = (
             isinstance(expected_total, int)
             and not isinstance(expected_total, bool)
-            and (
-                len(all_matches) != expected_total
-                or any(total != expected_total for total in page_totals)
-            )
+            and expected_total >= 0
         )
+        count_mismatch = valid_expected_total and (
+            len(all_matches) != expected_total
+            or any(total != expected_total for total in page_totals)
+        )
+        if expected_total is not None and not valid_expected_total:
+            aggregate_validation["warnings"].append({
+                "reason": "pagination_total_invalid",
+            })
+            aggregate_validation["status"] = "REVIEW_REQUIRED"
         if count_mismatch:
             aggregate_validation["warnings"].append({
                 "reason": "pagination_total_mismatch",
@@ -292,7 +298,7 @@ def main() -> int:
                 if isinstance(match, dict) and _is_identifier(match.get("id"))
             }),
             "expected_total": expected_total,
-            "pagination_complete": not count_mismatch if expected_total is not None else True,
+            "pagination_complete": (not count_mismatch) if valid_expected_total else None,
             **aggregate_validation,
             "page_snapshots": [
                 {
