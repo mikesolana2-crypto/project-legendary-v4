@@ -145,7 +145,15 @@ def initialize_staging_db(path: str | Path) -> None:
         """)
 
 
-def stage_payload(payload: dict, competition: str, season: str, database_path: str | Path) -> dict:
+def stage_payload(
+    payload: dict,
+    competition: str,
+    season: str,
+    database_path: str | Path,
+    *,
+    page_number: int = 1,
+    request_cursor: str | None = None,
+) -> dict:
     validation = validate_snapshot(payload, competition)
     raw_json = canonical_json(payload)
     response_hash = hashlib.sha256(raw_json.encode("utf-8")).hexdigest()
@@ -158,6 +166,8 @@ def stage_payload(payload: dict, competition: str, season: str, database_path: s
         "endpoint": "/v1/matches",
         "competition": competition,
         "season": season,
+        "page": page_number,
+        "cursor": request_cursor,
     })
     initialize_staging_db(database_path)
     with sqlite3.connect(database_path) as db:
@@ -186,16 +196,117 @@ def stage_payload(payload: dict, competition: str, season: str, database_path: s
     }
 
 
+def fetch_all_pages(client: OpenFootClient, competition: str, season: str, max_pages: int = 100) -> list[tuple[str | None, dict]]:
+    """Fetch every cursor page before writing any snapshots."""
+    pages: list[tuple[str | None, dict]] = []
+    cursor: str | None = None
+    seen_cursors: set[str] = set()
+
+    for _ in range(max_pages):
+        if cursor is None:
+            payload = client.matches(competition, season)
+        else:
+            payload = client.get("matches", {
+                "competition": competition,
+                "season": season,
+                "cursor": cursor,
+            })
+
+        if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
+            raise OpenFootError("OpenFoot returned an invalid paginated matches response.")
+        pages.append((cursor, payload))
+
+        meta = payload.get("meta")
+        pagination = meta.get("pagination") if isinstance(meta, dict) else None
+        next_cursor = pagination.get("next_cursor") if isinstance(pagination, dict) else None
+        if not next_cursor:
+            return pages
+        if not isinstance(next_cursor, str) or next_cursor in seen_cursors or next_cursor == cursor:
+            raise OpenFootError("OpenFoot pagination cursor repeated or was invalid.")
+        seen_cursors.add(next_cursor)
+        cursor = next_cursor
+
+    raise OpenFootError(f"OpenFoot pagination exceeded the safety limit of {max_pages} pages.")
+
+
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Stage OpenFoot match data without importing it into the core database.")
+    parser = argparse.ArgumentParser(description="Stage all OpenFoot cursor pages without importing them into the core database.")
     parser.add_argument("--competition", required=True, help="OpenFoot competition ID")
     parser.add_argument("--season", required=True, help="Season, e.g. 2026/27")
     parser.add_argument("--database", default="openfoot-staging.sqlite3", help="Separate staging SQLite file")
     args = parser.parse_args()
 
     try:
-        payload = OpenFootClient().matches(args.competition, args.season)
-        report = stage_payload(payload, args.competition, args.season, args.database)
+        client = OpenFootClient()
+        pages = fetch_all_pages(client, args.competition, args.season)
+        all_matches = [
+            match
+            for _, payload in pages
+            for match in payload["data"]
+        ]
+        first_meta = pages[0][1].get("meta", {})
+        aggregate_payload = {"data": all_matches, "meta": first_meta}
+        aggregate_validation = validate_snapshot(aggregate_payload, args.competition)
+
+        expected_total = first_meta.get("total_count") if isinstance(first_meta, dict) else None
+        page_totals = [
+            payload.get("meta", {}).get("total_count")
+            for _, payload in pages
+            if isinstance(payload.get("meta"), dict)
+        ]
+        count_mismatch = (
+            isinstance(expected_total, int)
+            and not isinstance(expected_total, bool)
+            and (
+                len(all_matches) != expected_total
+                or any(total != expected_total for total in page_totals)
+            )
+        )
+        if count_mismatch:
+            aggregate_validation["warnings"].append({
+                "reason": "pagination_total_mismatch",
+                "expected_total": expected_total,
+                "retrieved_total": len(all_matches),
+            })
+            aggregate_validation["status"] = "REVIEW_REQUIRED"
+
+        page_reports = []
+        for page_number, (request_cursor, payload) in enumerate(pages, start=1):
+            page_reports.append(stage_payload(
+                payload,
+                args.competition,
+                args.season,
+                args.database,
+                page_number=page_number,
+                request_cursor=request_cursor,
+            ))
+
+        report = {
+            "competition": args.competition,
+            "season": args.season,
+            "pages_staged": len(page_reports),
+            "total": len(all_matches),
+            "unique_match_ids": len({
+                str(match["id"])
+                for match in all_matches
+                if isinstance(match, dict) and _is_identifier(match.get("id"))
+            }),
+            "expected_total": expected_total,
+            "pagination_complete": not count_mismatch if expected_total is not None else True,
+            **aggregate_validation,
+            "page_snapshots": [
+                {
+                    "snapshot_id": item["snapshot_id"],
+                    "response_sha256": item["response_sha256"],
+                    "total": item["total"],
+                }
+                for item in page_reports
+            ],
+            "staging_database": str(args.database),
+            "core_database_modified": False,
+            "forecasts_created": 0,
+            "fixtures_verified": 0,
+        }
     except (OpenFootError, ValueError, sqlite3.Error) as exc:
         print(f"OpenFoot staging failed: {exc}", file=sys.stderr)
         return 1
