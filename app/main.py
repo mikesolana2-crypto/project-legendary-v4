@@ -16,9 +16,11 @@ from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from providers.verify_fixture import verify as verify_fixture_record
 
 from audit.report import build_report
+from audit.cross_provider import build_cross_provider_report
 from database.storage import dashboard_data, initialize
 
 DB_PATH = os.getenv("LEGENDARY_DB", "legendary.sqlite3")
+OPENFOOT_STAGING_PATH = os.getenv("OPENFOOT_STAGING_DB", "openfoot-staging-full.sqlite3")
 security = HTTPBasic()
 logger = logging.getLogger("legendary.scheduler")
 initialize(DB_PATH)
@@ -132,6 +134,11 @@ def dashboard():
 @app.get("/api/audit", dependencies=[Depends(require_dashboard_auth)])
 def audit():
     return build_report(DB_PATH)
+
+
+@app.get("/api/cross-provider", dependencies=[Depends(require_dashboard_auth)])
+def cross_provider():
+    return build_cross_provider_report(DB_PATH, OPENFOOT_STAGING_PATH)
 
 
 @app.get("/", response_class=HTMLResponse, dependencies=[Depends(require_dashboard_auth)])
