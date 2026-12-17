@@ -98,15 +98,22 @@ def require_dashboard_auth(credentials: HTTPBasicCredentials = Depends(security)
 class FixtureVerificationRequest(BaseModel):
     source_name: str = Field(min_length=2, max_length=200)
     source_url: str = Field(min_length=10, max_length=2048)
+    notes: str = Field(default="", max_length=1000)
 
 
 @app.post("/api/fixtures/{fixture_id}/verify", dependencies=[Depends(require_dashboard_auth)])
 def verify_fixture_endpoint(fixture_id: str, request: FixtureVerificationRequest):
     try:
-        verify_fixture_record(DB_PATH, fixture_id, request.source_name, request.source_url)
+        evidence = verify_fixture_record(
+            DB_PATH, fixture_id, request.source_name, request.source_url, request.notes
+        )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    return {"fixture_id": fixture_id, "verification_status": "verified"}
+    return {
+        "fixture_id": fixture_id,
+        "verification_status": "verified",
+        "verification": evidence,
+    }
 
 
 @app.get("/api/health")
