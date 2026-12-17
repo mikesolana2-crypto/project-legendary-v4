@@ -16,6 +16,16 @@ def _aware(value: str) -> datetime:
     return parsed.astimezone(timezone.utc)
 
 
+def _probability(value) -> float:
+    """Accept only actual JSON numbers; bools and numeric strings are invalid."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError("probability must be a numeric JSON value")
+    result = float(value)
+    if not math.isfinite(result) or not 0 <= result <= 1:
+        raise ValueError("probability must be finite and between zero and one")
+    return result
+
+
 def _calibration_bins(pairs: list[tuple[float, bool]], count: int = 10) -> list[dict]:
     bins: dict[int, list[tuple[float, bool]]] = defaultdict(list)
     for probability, actual in pairs:
@@ -121,11 +131,10 @@ def build_report(database_path: str = "legendary.sqlite3") -> dict:
     for hg, ag, p, competition, model_version in eligible:
         outcome = 0 if hg > ag else 1 if hg == ag else 2
         try:
-            vector = [float(p[k]) for k in ("home_win", "draw", "away_win")]
+            vector = [_probability(p[k]) for k in ("home_win", "draw", "away_win")]
         except (KeyError, TypeError, ValueError):
             vector = []
-        if (len(vector) == 3 and all(math.isfinite(v) and 0 <= v <= 1 for v in vector)
-                and math.isclose(sum(vector), 1.0, abs_tol=1e-8)):
+        if (len(vector) == 3 and math.isclose(sum(vector), 1.0, abs_tol=1e-8)):
             brier = sum(
                 (value - (1.0 if index == outcome else 0.0)) ** 2
                 for index, value in enumerate(vector)
@@ -143,10 +152,10 @@ def build_report(database_path: str = "legendary.sqlite3") -> dict:
 
         actual_over = hg + ag >= 3
         try:
-            over_probability = float(p["over_2_5"])
+            over_probability = _probability(p["over_2_5"])
         except (KeyError, TypeError, ValueError):
             over_probability = math.nan
-        if math.isfinite(over_probability) and 0 <= over_probability <= 1:
+        if math.isfinite(over_probability):
             metric_values["over_2_5_brier"].append((over_probability - float(actual_over)) ** 2)
             metric_values["over_2_5_log_loss"].append(
                 -math.log(max(1e-15, over_probability if actual_over else 1 - over_probability))
@@ -157,10 +166,10 @@ def build_report(database_path: str = "legendary.sqlite3") -> dict:
 
         actual_btts = hg > 0 and ag > 0
         try:
-            btts_probability = float(p["btts_yes"])
+            btts_probability = _probability(p["btts_yes"])
         except (KeyError, TypeError, ValueError):
             btts_probability = math.nan
-        if math.isfinite(btts_probability) and 0 <= btts_probability <= 1:
+        if math.isfinite(btts_probability):
             metric_values["btts_brier"].append((btts_probability - float(actual_btts)) ** 2)
             metric_values["btts_log_loss"].append(
                 -math.log(max(1e-15, btts_probability if actual_btts else 1 - btts_probability))
