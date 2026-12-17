@@ -145,15 +145,14 @@ def initialize_staging_db(path: str | Path) -> None:
         """)
 
 
-def stage_payload(
+def _prepare_snapshot(
     payload: dict,
     competition: str,
     season: str,
-    database_path: str | Path,
     *,
-    page_number: int = 1,
-    request_cursor: str | None = None,
-) -> dict:
+    page_number: int,
+    request_cursor: str | None,
+) -> tuple[dict, tuple]:
     validation = validate_snapshot(payload, competition)
     raw_json = canonical_json(payload)
     response_hash = hashlib.sha256(raw_json.encode("utf-8")).hexdigest()
@@ -169,31 +168,89 @@ def stage_payload(
         "page": page_number,
         "cursor": request_cursor,
     })
-    initialize_staging_db(database_path)
-    with sqlite3.connect(database_path) as db:
-        db.execute("""
-            INSERT INTO openfoot_snapshots (
-                snapshot_id, staged_at_utc, competition_id, season,
-                request_descriptor, response_sha256, source_metadata_json,
-                validation_json, raw_payload_json
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-        """, (
-            snapshot_id, staged_at, competition, season, descriptor,
-            response_hash, canonical_json(source_metadata),
-            canonical_json(validation), raw_json,
-        ))
-    return {
+    report = {
         "snapshot_id": snapshot_id,
         "staged_at_utc": staged_at,
         "competition": competition,
         "season": season,
         "response_sha256": response_hash,
         **validation,
-        "staging_database": str(database_path),
-        "core_database_modified": False,
-        "forecasts_created": 0,
-        "fixtures_verified": 0,
     }
+    row = (
+        snapshot_id, staged_at, competition, season, descriptor,
+        response_hash, canonical_json(source_metadata),
+        canonical_json(validation), raw_json,
+    )
+    return report, row
+
+
+def stage_pages(
+    pages: list[tuple[str | None, dict]],
+    competition: str,
+    season: str,
+    database_path: str | Path,
+    *,
+    start_page_number: int = 1,
+) -> list[dict]:
+    """Stage a complete fetched page set in one SQLite transaction.
+
+    If any page insert fails, SQLite rolls back the entire batch so the
+    staging database cannot contain a partial pagination run.
+    """
+    if not pages:
+        raise ValueError("at least one OpenFoot page is required")
+
+    prepared = [
+        _prepare_snapshot(
+            payload,
+            competition,
+            season,
+            page_number=page_number,
+            request_cursor=request_cursor,
+        )
+        for page_number, (request_cursor, payload) in enumerate(pages, start=start_page_number)
+    ]
+    initialize_staging_db(database_path)
+    with sqlite3.connect(database_path) as db:
+        db.execute("BEGIN IMMEDIATE")
+        for _, row in prepared:
+            db.execute("""
+                INSERT INTO openfoot_snapshots (
+                    snapshot_id, staged_at_utc, competition_id, season,
+                    request_descriptor, response_sha256, source_metadata_json,
+                    validation_json, raw_payload_json
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, row)
+
+    reports = []
+    for report, _ in prepared:
+        reports.append({
+            **report,
+            "staging_database": str(database_path),
+            "core_database_modified": False,
+            "forecasts_created": 0,
+            "fixtures_verified": 0,
+        })
+    return reports
+
+
+def stage_payload(
+    payload: dict,
+    competition: str,
+    season: str,
+    database_path: str | Path,
+    *,
+    page_number: int = 1,
+    request_cursor: str | None = None,
+) -> dict:
+    """Stage one payload while preserving the original single-page API."""
+    return stage_pages(
+        [(request_cursor, payload)],
+        competition,
+        season,
+        database_path,
+        start_page_number=page_number,
+    )[0]
 
 
 def fetch_all_pages(client: OpenFootClient, competition: str, season: str, max_pages: int = 100) -> list[tuple[str | None, dict]]:
@@ -276,16 +333,12 @@ def main() -> int:
             })
             aggregate_validation["status"] = "REVIEW_REQUIRED"
 
-        page_reports = []
-        for page_number, (request_cursor, payload) in enumerate(pages, start=1):
-            page_reports.append(stage_payload(
-                payload,
-                args.competition,
-                args.season,
-                args.database,
-                page_number=page_number,
-                request_cursor=request_cursor,
-            ))
+        page_reports = stage_pages(
+            pages,
+            args.competition,
+            args.season,
+            args.database,
+        )
 
         report = {
             "competition": args.competition,
