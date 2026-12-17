@@ -124,3 +124,32 @@ def test_sync_rejects_malformed_provider_response_without_crashing(tmp_path):
     assert result["still_pending"] == 1
     with sqlite3.connect(path) as db:
         assert db.execute("SELECT COUNT(*) FROM outcomes").fetchone()[0] == 0
+
+@pytest.mark.parametrize(
+    "home_goals,away_goals",
+    [(True, 1), (1, False), (1.5, 2), (-1, 1), (1, -1)],
+)
+def test_sync_leaves_invalid_scores_pending(tmp_path, home_goals, away_goals):
+    path, kickoff = _database(tmp_path)
+    item = _item(kickoff)
+    item["goals"] = {"home": home_goals, "away": away_goals}
+    client = FakeClient([item])
+
+    result = sync(path, client)
+
+    assert result["outcomes_recorded"] == 0
+    assert result["identity_mismatches"] == 0
+    assert result["still_pending"] == 1
+    with sqlite3.connect(path) as db:
+        assert db.execute("SELECT COUNT(*) FROM outcomes").fetchone()[0] == 0
+
+
+def test_sync_rejects_non_object_response_item(tmp_path):
+    path, _ = _database(tmp_path)
+    client = FakeClient([None])
+
+    result = sync(path, client)
+
+    assert result["outcomes_recorded"] == 0
+    assert result["identity_mismatches"] == 1
+    assert result["still_pending"] == 1
