@@ -13,6 +13,43 @@ CREATE TABLE IF NOT EXISTS fixtures (
     CHECK (home_team <> away_team)
 );
 
+-- Manual verification evidence is separate from original provider provenance.
+CREATE TABLE IF NOT EXISTS fixture_verifications (
+    verification_id TEXT PRIMARY KEY,
+    fixture_id TEXT NOT NULL REFERENCES fixtures(id),
+    source_name TEXT NOT NULL,
+    source_url TEXT NOT NULL,
+    verified_at_utc TEXT NOT NULL,
+    method TEXT NOT NULL CHECK (method IN ('manual')),
+    notes TEXT NOT NULL DEFAULT ''
+);
+
+CREATE INDEX IF NOT EXISTS fixture_verifications_fixture_time
+ON fixture_verifications(fixture_id, verified_at_utc);
+
+CREATE TRIGGER IF NOT EXISTS fixture_verifications_no_update
+BEFORE UPDATE ON fixture_verifications
+BEGIN
+    SELECT RAISE(ABORT, 'fixture verification evidence is immutable');
+END;
+
+CREATE TRIGGER IF NOT EXISTS fixture_verifications_no_delete
+BEFORE DELETE ON fixture_verifications
+BEGIN
+    SELECT RAISE(ABORT, 'fixture verification evidence is immutable');
+END;
+
+CREATE TRIGGER IF NOT EXISTS fixtures_verified_requires_evidence
+BEFORE UPDATE OF verification_status ON fixtures
+WHEN NEW.verification_status = 'verified'
+ AND OLD.verification_status <> 'verified'
+ AND NOT EXISTS (
+     SELECT 1 FROM fixture_verifications WHERE fixture_id = OLD.id
+ )
+BEGIN
+    SELECT RAISE(ABORT, 'verification evidence is required');
+END;
+
 CREATE TABLE IF NOT EXISTS provider_fixture_metadata (
     fixture_id TEXT PRIMARY KEY REFERENCES fixtures(id),
     league_id INTEGER NOT NULL,
