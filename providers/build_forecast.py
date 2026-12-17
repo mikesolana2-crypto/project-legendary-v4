@@ -19,6 +19,20 @@ from engine.forecast import create_forecast
 from providers.api_football import ApiFootballClient
 
 
+def _statistics_cutoff_date(request_started: datetime, kickoff: datetime) -> str:
+    """Use only completed UTC calendar days for team-statistics inputs.
+
+    The provider's date filter is date-granular, so today's aggregate may
+    contain matches played later than this forecast's capture time. The
+    cutoff is therefore no later than yesterday, and always before kickoff.
+    """
+    if request_started.tzinfo is None or kickoff.tzinfo is None:
+        raise ValueError("request_and_kickoff_times_must_be_timezone_aware")
+    latest_completed_day = request_started.astimezone(timezone.utc).date() - timedelta(days=1)
+    last_pre_kickoff_day = kickoff.astimezone(timezone.utc).date() - timedelta(days=1)
+    return min(latest_completed_day, last_pre_kickoff_day).isoformat()
+
+
 def build(database_path: str, fixture_id: str, client: ApiFootballClient | None = None) -> dict:
     initialize(database_path)
     client = client or ApiFootballClient()
@@ -40,10 +54,10 @@ def build(database_path: str, fixture_id: str, client: ApiFootballClient | None 
         raise ValueError("fixture_already_started_or_kickoff_passed")
 
     league_id, season, home_id, away_id = row[2], row[3], row[4], row[5]
-    # API-Football accepts a date-only cutoff. If kickoff is today, use
-    # yesterday to avoid including any same-day match statistics.
-    cutoff = min(request_started.date(), kickoff.date() - timedelta(days=1))
-    cutoff_text = cutoff.isoformat()
+    # The provider cutoff is date-granular. Always exclude the current UTC
+    # day, even for tomorrow's fixtures, because later matches today could
+    # otherwise leak into an earlier forecast.
+    cutoff_text = _statistics_cutoff_date(request_started, kickoff)
     home_response = client.team_statistics(league_id, season, home_id, cutoff_text)
     away_response = client.team_statistics(league_id, season, away_id, cutoff_text)
     home_stats = home_response.get("response")
