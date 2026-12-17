@@ -183,3 +183,10 @@ def test_audit_rejects_boolean_probability_values(tmp_path, field):
         assert report["scored_forecasts_1x2"] == 0
     else:
         assert report["scored_forecasts_1x2"] == 1
+
+
+def test_audit_does_not_create_missing_database(tmp_path):
+    path = tmp_path / "missing.db"
+    with pytest.raises(sqlite3.OperationalError):
+        build_report(str(path))
+    assert not path.exists()

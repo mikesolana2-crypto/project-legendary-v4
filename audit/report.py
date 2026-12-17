@@ -7,6 +7,7 @@ import math
 import sqlite3
 from collections import defaultdict
 from datetime import datetime, timezone
+from pathlib import Path
 
 
 def _aware(value: str) -> datetime:
@@ -45,7 +46,8 @@ def _calibration_bins(pairs: list[tuple[float, bool]], count: int = 10) -> list[
 
 
 def build_report(database_path: str = "legendary.sqlite3") -> dict:
-    with sqlite3.connect(database_path) as db:
+    database_uri = Path(database_path).resolve().as_uri() + "?mode=ro"
+    with sqlite3.connect(database_uri, uri=True) as db:
         rows = db.execute("""
             SELECT p.fixture_id, p.snapshot_id, p.created_at_utc,
                    f.kickoff_utc, f.competition, p.model_version,
