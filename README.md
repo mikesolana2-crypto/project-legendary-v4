@@ -120,7 +120,8 @@ A Dockerfile is included. A production host must provide a persistent writable v
 ## Remaining work
 
 - [x] Collect venue-specific team goal statistics and derive transparent expected-goal estimates from verified pre-match inputs.
-- [ ] Add cached form, xG/xGA where competition coverage supports it, injuries and confirmed lineups.
+- [x] Cache dated team statistics with capture provenance; add a standalone recent-form aggregator.
+- [ ] Wire match-level form into forecasts; add xG/xGA where competition coverage supports it, injuries and confirmed lineups.
 - [x] Add automated result synchronization for completed API-Football fixtures.
 - [x] Add probability calibration bins and model/competition-segment audit metrics.
 - [x] Confirm a passing CI run after the Python import-path fix; CI also compiles modules and builds the Docker image.
