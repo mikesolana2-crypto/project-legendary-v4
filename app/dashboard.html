@@ -55,6 +55,8 @@ button{cursor:pointer;border:1px solid #7655ad;background:linear-gradient(135deg
   <button onclick="load()">Refresh data</button>
  </div>
  <div id="error"></div>
+ <div class="sectionhead"><div><h2>Cross-provider comparison</h2><p>Read-only match identity and source consistency report.</p></div><span class="count" id="crossProviderLabel">Not loaded</span></div>
+ <section class="panel" id="crossProvider"><div class="muted">Loading provider comparison…</div></section>
  <div class="sectionhead"><div><h2>Verification queue</h2><p>Confirm fixtures using an official league or club source.</p></div><span class="count" id="queueLabel">0 fixtures</span></div>
  <section class="panel">
   <div id="verification" class="fixturelist"><div class="empty">Loading fixtures…</div></div>
@@ -104,6 +106,15 @@ async function verifyFixture(encodedId){
  if(!name||!url.startsWith("https://")){document.getElementById("error").textContent="Enter the official source name and a valid HTTPS URL.";return;}
  try{const r=await fetch("/api/fixtures/"+encodeURIComponent(id)+"/verify",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({source_name:name,source_url:url,notes})});if(!r.ok){const b=await r.json();throw new Error(b.detail||"Verification failed");}await load();}catch(e){document.getElementById("error").textContent=e.message;}
 }
+function renderCrossProvider(report){
+ const el=document.getElementById("crossProvider"), label=document.getElementById("crossProviderLabel");
+ if(!report.available){label.textContent="Unavailable";el.innerHTML='<div class="muted">'+esc(report.message||"OpenFoot staging data is not available.")+' Set OPENFOOT_STAGING_DB to the local staging database path.</div>';return;}
+ const s=report.summary;label.textContent=s.matched+" matched";
+ const stats=[["API-Football",s.api_football],["OpenFoot",s.openfoot],["Matched",s.matched],["Unmatched API-Football",s.unmatched_api],["Unmatched OpenFoot",s.unmatched_openfoot],["Ambiguous",s.ambiguous],["Status differences",s.status_differences],["Final-score agreements",s.result_agreements],["Final-score disagreements",s.result_disagreements]];
+ const summary=stats.map(([name,value])=>'<div class="auditmetric"><span>'+esc(name)+'</span><strong>'+esc(value)+'</strong></div>').join("");
+ const rows=report.matches.filter(x=>x.match_status==="matched").map(x=>'<div class="prediction"><div class="teams">'+esc(x.home_team)+' vs '+esc(x.away_team)+'</div><div class="meta">Kickoff delta: '+esc(x.kickoff_delta_seconds)+'s · API: '+esc(x.api_status||"unknown")+' · OpenFoot: '+esc(x.openfoot_status||"unknown")+'<br>Captured: '+esc(x.api_captured_at_utc||"unknown")+' / '+esc(x.openfoot_captured_at_utc||"unknown")+'<br>Score comparison: '+esc(x.result_comparison)+' · Fixture verification unchanged</div></div>').join("");
+ el.innerHTML='<div class="lowergrid"><div>'+summary+'</div><div>'+(rows||'<div class="muted">No matching fixtures found.</div>')+'</div></div><div class="calibration">Read-only report · generated '+esc(report.generated_at_utc)+'<br>'+report.limitations.map(esc).join("<br>")+'</div>';
+}
 function renderAudit(a){
  const el=document.getElementById("audit");
  if(!a.metrics){el.innerHTML='<div class="muted">'+esc(a.message||"No scored forecasts yet.")+'</div><div class="calibration">No performance claim is made until forecasts created before kickoff have independently recorded outcomes.</div>';return;}
@@ -114,8 +125,9 @@ function renderAudit(a){
 async function load(){
  const status=document.getElementById("status"),error=document.getElementById("error");status.textContent="SYNCING";error.textContent="";
  try{
-  const [r,ar]=await Promise.all([fetch("/api/dashboard"),fetch("/api/audit")]);if(!r.ok||!ar.ok)throw new Error("Dashboard request failed ("+r.status+"/"+ar.status+")");
-  const [d,a]=await Promise.all([r.json(),ar.json()]);dashboardData=d;
+  const [r,ar,cr]=await Promise.all([fetch("/api/dashboard"),fetch("/api/audit"),fetch("/api/cross-provider")]);if(!r.ok||!ar.ok||!cr.ok)throw new Error("Dashboard request failed ("+r.status+"/"+ar.status+"/"+cr.status+")");
+  const [d,a,c]=await Promise.all([r.json(),ar.json(),cr.json()]);dashboardData=d;
+  renderCrossProvider(c);
   document.getElementById("verifiedCount").textContent=d.fixtures.length;
   document.getElementById("queueCount").textContent=d.verification_queue.length;
   document.getElementById("forecastCount").textContent=d.predictions.length;
