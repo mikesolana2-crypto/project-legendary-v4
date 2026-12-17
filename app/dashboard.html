@@ -3,60 +3,132 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b0912">
 <title>Project Legendary V4</title>
 <style>
-:root{color-scheme:dark;font-family:system-ui,-apple-system,sans-serif;background:#0d0b14;color:#f4f0ff}
-*{box-sizing:border-box}body{margin:0;padding:24px;max-width:980px;margin:auto}
-header{padding:22px 0 16px}h1{margin:0;font-size:clamp(27px,6vw,42px)}.muted{color:#aaa2ba}
-.notice{border:1px solid #51416d;border-radius:14px;padding:13px;margin:16px 0;background:#171222}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
-.card{background:#171421;border:1px solid #30283e;border-radius:14px;padding:16px;min-width:0}
-h2{font-size:18px;margin:0 0 12px}.item{padding:12px 0;border-top:1px solid #30283e}
-.item:first-child{border-top:0}.teams{font-weight:650}.small{font-size:13px;color:#aaa2ba}
-.pill{display:inline-block;border:1px solid #62517c;border-radius:30px;padding:3px 9px;font-size:12px}
-#error{color:#ffb6b6}button{background:#7954bb;color:white;border:0;border-radius:9px;padding:10px 14px;font-weight:600}
+:root{color-scheme:dark;font-family:Inter,ui-sans-serif,system-ui,-apple-system,sans-serif;background:#0b0912;color:#f4f0ff;font-synthesis:none}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 15% -10%,#30204b 0,transparent 38%),radial-gradient(ellipse at 100% 0,#1d1731 0,transparent 34%),#0b0912;color:#f4f0ff}
+.shell{width:min(1180px,100%);margin:auto;padding:26px 22px 56px}
+.topbar{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:12px}.mark{width:42px;height:42px;border-radius:14px;background:linear-gradient(145deg,#a78bfa,#7044c4);display:grid;place-items:center;font-weight:900;color:white;box-shadow:0 8px 30px #8b5cf655}
+.brandname{font-size:13px;font-weight:800;letter-spacing:.16em;color:#c9b8ed}.brandname span{display:block;font-size:10px;letter-spacing:.24em;color:#817793;margin-top:3px}
+.statuspill,.pill{display:inline-flex;align-items:center;gap:7px;border:1px solid #514267;background:#171222;border-radius:99px;padding:7px 11px;color:#cdbbea;font-size:11px;font-weight:750;letter-spacing:.09em}
+.dot{width:7px;height:7px;border-radius:50%;background:#a78bfa;box-shadow:0 0 12px #a78bfa}
+.hero{padding:48px 0 26px}.eyebrow{color:#b89ae9;font-size:11px;font-weight:800;letter-spacing:.2em;text-transform:uppercase}
+h1{font-size:clamp(34px,6vw,58px);line-height:1.02;letter-spacing:-.055em;margin:12px 0 12px}.gradient{background:linear-gradient(90deg,#fff,#c8a8ff 60%,#9270d7);background-clip:text;color:transparent}
+.subtitle{color:#a99fb9;max-width:650px;line-height:1.65;font-size:14px;margin:0}
+.notice{display:flex;gap:12px;align-items:flex-start;padding:14px 16px;border:1px solid #49385f;background:#171222cc;border-radius:15px;color:#c9bdd9;font-size:12px;line-height:1.55;margin:12px 0 22px}.notice strong{color:#e8d9ff}
+.toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:18px 0 14px}.toolbar input,.toolbar select,.field{background:#100d18;color:#eee7fa;border:1px solid #3b304a;border-radius:11px;padding:11px 12px;font:inherit;font-size:13px;min-width:0}.toolbar input{flex:1;min-width:190px}.toolbar select{min-width:155px}
+button{cursor:pointer;border:1px solid #7655ad;background:linear-gradient(135deg,#8c62ce,#6840a8);color:white;border-radius:11px;padding:11px 15px;font-weight:750;font-size:12px;box-shadow:0 6px 22px #754bb333}button:hover{filter:brightness(1.12)}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #c4a3ff;outline-offset:2px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:14px 0 22px}.stat{padding:17px;border:1px solid #30263d;background:linear-gradient(145deg,#191424,#120f19);border-radius:16px;min-width:0}.statlabel{font-size:10px;color:#9388a4;letter-spacing:.13em;text-transform:uppercase;font-weight:800}.statvalue{font-size:27px;font-weight:800;letter-spacing:-.04em;margin-top:8px}.statfoot{font-size:11px;color:#847991;margin-top:3px}
+.sectionhead{display:flex;justify-content:space-between;align-items:end;gap:12px;margin:28px 0 12px}.sectionhead h2{font-size:18px;letter-spacing:-.02em;margin:0}.sectionhead p{font-size:11px;color:#847991;margin:5px 0 0}
+.panel{background:#13101b;border:1px solid #30263d;border-radius:17px;padding:17px;min-width:0}.queuehead{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}.count{font-size:11px;color:#bda6e3;background:#241a33;border:1px solid #4a3860;padding:5px 9px;border-radius:99px}
+.fixturelist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.fixture{border:1px solid #30283b;background:#171320;border-radius:14px;padding:14px;min-width:0}.fixturetop{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:11px}.league{font-size:10px;color:#aa98c4;font-weight:750;letter-spacing:.06em;text-transform:uppercase;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tag{font-size:9px;border:1px solid #57466c;color:#c5b1e2;border-radius:99px;padding:4px 7px;white-space:nowrap}.teams{font-weight:780;font-size:15px;line-height:1.35;overflow-wrap:anywhere}.meta{color:#8f859d;font-size:11px;margin-top:7px;line-height:1.5}.verifyform{border-top:1px solid #30283b;margin-top:12px;padding-top:12px;display:grid;gap:8px}.verifyform label{font-size:10px;color:#a99db8}.verifyform input{display:block;width:100%;margin-top:5px;background:#0e0b14;border:1px solid #3b304a;border-radius:9px;padding:9px;color:#eee7fa;font:inherit;font-size:12px}.verifyform button{justify-self:start;padding:9px 11px}
+.empty{padding:24px;text-align:center;color:#91869e;font-size:12px;border:1px dashed #3b304a;border-radius:12px;grid-column:1/-1}.lowergrid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.prediction{padding:12px 0;border-bottom:1px solid #2b2435}.prediction:last-child{border:0}.prediction pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#c3b3dc;font-size:10px;line-height:1.5}.auditmetric{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #2b2435;font-size:12px}.auditmetric strong{color:#d9c7f5}.calibration{font-size:11px;color:#a99db8;line-height:1.7;margin-top:12px}
+#error{color:#ffaaaa;font-size:12px;min-height:18px}.muted{color:#91869e;font-size:12px}.footer{color:#756b80;text-align:center;font-size:10px;margin-top:28px;letter-spacing:.06em}
+@media(max-width:760px){.shell{padding:18px 14px 40px}.hero{padding:36px 0 20px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.fixturelist{grid-template-columns:1fr}.lowergrid{grid-template-columns:1fr}}
+@media(min-width:1100px){.hero{padding-top:58px}}
 </style>
 </head>
 <body>
-<header>
- <div class="pill">RESEARCH ONLY</div>
- <h1>Project Legendary V4</h1>
- <p class="muted">Verified fixtures · Transparent forecasts · Honest performance audit</p>
-</header>
-<div class="notice">No betting integrations or wager recommendations. Probabilities are model estimates, not guarantees. No live predictions appear until verified data is imported.</div>
-<p><button onclick="load()">Refresh data</button> <span id="status" class="small">Connecting…</span></p>
-<p id="error"></p>
-<div class="grid">
- <section class="card"><h2>Verified fixtures</h2><div id="fixtures" class="muted">Loading…</div></section>
- <section class="card"><h2>Verification queue</h2><div id="verification" class="muted">Loading…</div></section>
- <section class="card"><h2>Recorded forecasts</h2><div id="predictions" class="muted">Loading…</div></section>
- <section class="card"><h2>Performance audit</h2><div id="audit" class="muted">Loading…</div></section>
-</div>
+<main class="shell">
+ <div class="topbar">
+  <div class="brand"><div class="mark">L</div><div class="brandname">PROJECT LEGENDARY<span>FOOTBALL RESEARCH SYSTEM · V4</span></div></div>
+  <div class="statuspill"><span class="dot"></span><span id="status">CONNECTING</span></div>
+ </div>
+ <header class="hero">
+  <div class="eyebrow">Evidence first. No guesswork.</div>
+  <h1><span class="gradient">Know the data.</span><br>Respect the uncertainty.</h1>
+  <p class="subtitle">A transparent workspace for fixture verification, timestamped model forecasts and honest performance tracking.</p>
+ </header>
+ <div class="notice"><span class="dot"></span><div><strong>RESEARCH ONLY</strong><br>No betting integrations or wager recommendations. Probabilities are model estimates, not guarantees. Fixtures stay unverified until checked against an authoritative source; no forecast is produced before verification.</div></div>
+ <div class="stats">
+  <div class="stat"><div class="statlabel">Verified fixtures</div><div class="statvalue" id="verifiedCount">—</div><div class="statfoot">Eligible for review</div></div>
+  <div class="stat"><div class="statlabel">Awaiting review</div><div class="statvalue" id="queueCount">—</div><div class="statfoot">Provider imports · unverified</div></div>
+  <div class="stat"><div class="statlabel">Saved forecasts</div><div class="statvalue" id="forecastCount">—</div><div class="statfoot">Timestamped records</div></div>
+  <div class="stat"><div class="statlabel">Scored forecasts</div><div class="statvalue" id="scoredCount">—</div><div class="statfoot">Eligible audit sample</div></div>
+ </div>
+ <div class="toolbar">
+  <input id="search" type="search" placeholder="Search teams or competitions…" aria-label="Search fixtures">
+  <select id="competition" aria-label="Filter by competition"><option value="">All competitions</option></select>
+  <select id="sort" aria-label="Sort fixtures"><option value="soon">Kickoff: soonest</option><option value="league">Competition: A–Z</option><option value="teams">Teams: A–Z</option></select>
+  <button onclick="load()">Refresh data</button>
+ </div>
+ <div id="error"></div>
+ <div class="sectionhead"><div><h2>Verification queue</h2><p>Confirm fixtures using an official league or club source.</p></div><span class="count" id="queueLabel">0 fixtures</span></div>
+ <section class="panel">
+  <div id="verification" class="fixturelist"><div class="empty">Loading fixtures…</div></div>
+ </section>
+ <div class="sectionhead"><div><h2>Verified fixtures</h2><p>Fixtures that passed the source verification step.</p></div><span class="count" id="verifiedLabel">0 fixtures</span></div>
+ <section class="panel"><div id="fixtures" class="fixturelist"><div class="empty">Loading verified fixtures…</div></div></section>
+ <div class="lowergrid">
+  <section>
+   <div class="sectionhead"><div><h2>Recorded forecasts</h2><p>Saved model outputs, not recommendations.</p></div></div>
+   <div class="panel" id="predictions"><div class="muted">Loading forecasts…</div></div>
+  </section>
+  <section>
+   <div class="sectionhead"><div><h2>Performance audit</h2><p>Only eligible pre-kickoff forecasts with recorded outcomes.</p></div></div>
+   <div class="panel" id="audit"><div class="muted">Loading audit…</div></div>
+  </section>
+ </div>
+ <div class="footer">PROJECT LEGENDARY V4 · TRANSPARENT RESEARCH · NO GUARANTEED OUTCOMES</div>
+</main>
 <script>
+let dashboardData={fixtures:[],verification_queue:[],predictions:[]};
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function localKickoff(value){const d=new Date(value);if(Number.isNaN(d.getTime()))return esc(value);return new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Tbilisi",weekday:"short",day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit",hour12:false}).format(d)+" · GE";}
+function fixtureCard(f,needsVerification){
+ const id=encodeURIComponent(f.id);
+ const form=needsVerification?'<div class="verifyform"><label>Official source name<input id="source-'+esc(f.id)+'" maxlength="200" placeholder="Official league or club"></label><label>Official fixture URL<input id="url-'+esc(f.id)+'" type="url" maxlength="2048" placeholder="https://…"></label><button onclick="verifyFixture(\''+id+'\')">Confirm official fixture</button></div>':'';
+ return '<article class="fixture"><div class="fixturetop"><span class="league">'+esc(f.competition)+'</span><span class="tag">'+(needsVerification?'UNVERIFIED':'VERIFIED')+'</span></div><div class="teams">'+esc(f.home_team)+' <span style="color:#a88bd1">vs</span> '+esc(f.away_team)+'</div><div class="meta">'+localKickoff(f.kickoff_utc)+'<br>Source: '+esc(f.source_name)+'</div>'+form+'</article>';
+}
+function filteredQueue(){
+ const q=document.getElementById("search").value.trim().toLowerCase(), league=document.getElementById("competition").value, sort=document.getElementById("sort").value;
+ const rows=dashboardData.verification_queue.filter(f=>(!q||(f.home_team+" "+f.away_team+" "+f.competition).toLowerCase().includes(q))&&(!league||f.competition===league));
+ rows.sort((a,b)=>sort==="league"?a.competition.localeCompare(b.competition):sort==="teams"?(a.home_team+" "+a.away_team).localeCompare(b.home_team+" "+b.away_team):new Date(a.kickoff_utc)-new Date(b.kickoff_utc));
+ return rows;
+}
+function renderFixtures(){
+ const rows=filteredQueue(), el=document.getElementById("verification");
+ document.getElementById("queueLabel").textContent=rows.length+" shown · "+dashboardData.verification_queue.length+" total";
+ el.innerHTML=rows.length?rows.map(f=>fixtureCard(f,true)).join(""):'<div class="empty">No fixtures match these filters.</div>';
+ const verified=dashboardData.fixtures;
+ document.getElementById("verifiedLabel").textContent=verified.length+" fixtures";
+ document.getElementById("fixtures").innerHTML=verified.length?verified.map(f=>fixtureCard(f,false)).join(""):'<div class="empty">No verified fixtures yet. This is expected until an official source is checked.</div>';
+}
 async function verifyFixture(encodedId){
- const id=decodeURIComponent(encodedId), sourceName=document.getElementById("source-"+id).value.trim(), sourceUrl=document.getElementById("url-"+id).value.trim();
- if(!sourceName||!sourceUrl.startsWith("https://")){document.getElementById("error").textContent="Enter the official source name and an HTTPS URL.";return;}
- try{const response=await fetch("/api/fixtures/"+encodeURIComponent(id)+"/verify",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({source_name:sourceName,source_url:sourceUrl})});if(!response.ok){const body=await response.json();throw new Error(body.detail||"Verification failed");}await load();}catch(e){document.getElementById("error").textContent=e.message;}
+ const id=decodeURIComponent(encodedId), name=document.getElementById("source-"+id).value.trim(), url=document.getElementById("url-"+id).value.trim();
+ if(!name||!url.startsWith("https://")){document.getElementById("error").textContent="Enter the official source name and a valid HTTPS URL.";return;}
+ try{const r=await fetch("/api/fixtures/"+encodeURIComponent(id)+"/verify",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({source_name:name,source_url:url})});if(!r.ok){const b=await r.json();throw new Error(b.detail||"Verification failed");}await load();}catch(e){document.getElementById("error").textContent=e.message;}
+}
+function renderAudit(a){
+ const el=document.getElementById("audit");
+ if(!a.metrics){el.innerHTML='<div class="muted">'+esc(a.message||"No scored forecasts yet.")+'</div><div class="calibration">No performance claim is made until forecasts created before kickoff have independently recorded outcomes.</div>';return;}
+ const metrics=Object.entries(a.metrics).map(([k,v])=>'<div class="auditmetric"><span>'+esc(k.replaceAll("_"," "))+'</span><strong>'+(v===null?'N/A':Number(v).toFixed(4))+'</strong></div>').join("");
+ const calibration=Object.entries(a.calibration||{}).map(([name,bins])=>'<div class="calibration"><strong>'+esc(name.replaceAll("_"," "))+' calibration</strong>'+bins.map(b=>' <br>n='+esc(b.count)+' · predicted '+Number(b.mean_predicted).toFixed(2)+' · observed '+Number(b.observed_frequency).toFixed(2)).join("")+'</div>').join("");
+ el.innerHTML='<div class="muted">Eligible forecasts: '+esc(a.eligible_forecasts)+'</div>'+metrics+calibration;
 }
 async function load(){
- const status=document.getElementById("status"), error=document.getElementById("error");
- status.textContent="Refreshing…";error.textContent="";
+ const status=document.getElementById("status"),error=document.getElementById("error");status.textContent="SYNCING";error.textContent="";
  try{
-  const [r, ar]=await Promise.all([fetch("/api/dashboard"),fetch("/api/audit")]);if(!r.ok||!ar.ok)throw new Error("Dashboard request failed");
-  const [d,a]=await Promise.all([r.json(),ar.json()]);
-  document.getElementById("fixtures").innerHTML=d.fixtures.length?d.fixtures.map(f=>'<div class="item"><div class="teams">'+esc(f.home_team)+' vs '+esc(f.away_team)+'</div><div class="small">'+esc(f.competition)+' · '+esc(f.kickoff_utc)+'</div><div class="small">Source: '+esc(f.source_name)+'</div></div>').join(""):"No verified fixtures imported yet.";
-  document.getElementById("verification").innerHTML=d.verification_queue.length?d.verification_queue.map(f=>'<div class="item"><div class="teams">'+esc(f.home_team)+' vs '+esc(f.away_team)+'</div><div class="small">'+esc(f.competition)+' · '+esc(f.kickoff_utc)+'</div><div class="small">Provider source: '+esc(f.source_name)+'</div><label class="small">Official source name<input id="source-'+esc(f.id)+'" maxlength="200" placeholder="Official league or club source" style="display:block;width:100%;margin:5px 0;padding:8px"></label><label class="small">Official fixture URL<input id="url-'+esc(f.id)+'" type="url" maxlength="2048" placeholder="https://..." style="display:block;width:100%;margin:5px 0;padding:8px"></label><button onclick="verifyFixture(\''+encodeURIComponent(f.id)+'\')">Confirm official fixture</button></div>').join(""):"No fixtures awaiting verification.";
-  document.getElementById("predictions").innerHTML=d.predictions.length?d.predictions.map(p=>'<div class="item"><div class="teams">'+esc(p.home_team)+' vs '+esc(p.away_team)+'</div><div class="small">Model '+esc(p.model_version)+' · '+esc(p.created_at_utc)+'</div><pre class="small">'+esc(JSON.stringify(p.probabilities,null,2))+'</pre></div>').join(""):"No forecasts recorded yet.";
-  const audit=document.getElementById("audit");
-  if(!a.metrics){audit.textContent=a.message||"No scored forecasts yet.";}else{
-   const scores=Object.entries(a.metrics).map(([k,v])=>"<div class=\"item\"><b>"+esc(k.replaceAll("_"," "))+"</b><div class=\"small\">"+(v===null?"Not available":Number(v).toFixed(4))+"</div></div>").join("");
-   const calibration=Object.entries(a.calibration||{}).map(([name,bins])=>"<div class=\"item\"><b>"+esc(name.replaceAll("_"," "))+" calibration</b>"+bins.map(bin=>"<div class=\"small\">n="+esc(bin.count)+" · predicted "+Number(bin.mean_predicted).toFixed(2)+" · observed "+Number(bin.observed_frequency).toFixed(2)+"</div>").join("")+"</div>").join("");
-   audit.innerHTML="<div class=\"small\">Eligible forecasts: "+esc(a.eligible_forecasts)+"</div>"+scores+"<div class=\"item\"><b>Calibration</b><div class=\"small\">Predicted probability vs observed frequency. Small samples are noisy.</div></div>"+calibration;
-  }
-  status.textContent="Updated";
- }catch(e){status.textContent="Unavailable";error.textContent=e.message;}
+  const [r,ar]=await Promise.all([fetch("/api/dashboard"),fetch("/api/audit")]);if(!r.ok||!ar.ok)throw new Error("Dashboard request failed ("+r.status+"/"+ar.status+")");
+  const [d,a]=await Promise.all([r.json(),ar.json()]);dashboardData=d;
+  document.getElementById("verifiedCount").textContent=d.fixtures.length;
+  document.getElementById("queueCount").textContent=d.verification_queue.length;
+  document.getElementById("forecastCount").textContent=d.predictions.length;
+  document.getElementById("scoredCount").textContent=a.eligible_forecasts??0;
+  const select=document.getElementById("competition"),current=select.value, leagues=[...new Set(d.verification_queue.map(f=>f.competition))].sort();
+  select.innerHTML='<option value="">All competitions</option>'+leagues.map(x=>'<option value="'+esc(x)+'">'+esc(x)+'</option>').join("");
+  if(leagues.includes(current))select.value=current;
+  renderFixtures();
+  document.getElementById("predictions").innerHTML=d.predictions.length?d.predictions.map(p=>'<div class="prediction"><div class="teams">'+esc(p.home_team)+' vs '+esc(p.away_team)+'</div><div class="meta">Model '+esc(p.model_version)+' · '+esc(p.created_at_utc)+'</div><pre>'+esc(JSON.stringify(p.probabilities,null,2))+'</pre></div>').join(""):'<div class="muted">No forecasts recorded. Forecasts appear only after fixture verification.</div>';
+  renderAudit(a);status.textContent="LIVE DATA · UPDATED";
+ }catch(e){status.textContent="OFFLINE";error.textContent=e.message;}
 }
+document.getElementById("search").addEventListener("input",renderFixtures);
+document.getElementById("competition").addEventListener("change",renderFixtures);
+document.getElementById("sort").addEventListener("change",renderFixtures);
 load();
 </script>
-</body></html>
+</body>
+</html>
