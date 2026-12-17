@@ -54,6 +54,23 @@ def build(database_path: str, fixture_id: str, client: ApiFootballClient | None 
     if captured >= kickoff:
         raise ValueError("statistics_collection_finished_after_kickoff")
     estimates = estimate_expected_goals(home_stats, away_stats)
+    statistics_endpoint = "https://v3.football.api-sports.io/teams/statistics"
+    source_requests = [
+        {
+            "team_id": home_id,
+            "url": (
+                f"{statistics_endpoint}?league={league_id}&season={season}"
+                f"&team={home_id}&date={cutoff_text}"
+            ),
+        },
+        {
+            "team_id": away_id,
+            "url": (
+                f"{statistics_endpoint}?league={league_id}&season={season}"
+                f"&team={away_id}&date={cutoff_text}"
+            ),
+        },
+    ]
     snapshot = {
         "provider": "API-Football",
         "provider_endpoint": "teams/statistics",
@@ -64,15 +81,14 @@ def build(database_path: str, fixture_id: str, client: ApiFootballClient | None 
         "away_team_id": away_id,
         "captured_at_utc": captured.isoformat().replace("+00:00", "Z"),
         "statistics_cutoff_date": cutoff_text,
+        "source_requests": source_requests,
         "estimator": estimates,
         "home_team_statistics": home_stats,
         "away_team_statistics": away_stats,
     }
-    source_url = (
-        "https://v3.football.api-sports.io/teams/statistics"
-        f"?league={league_id}&season={season}&team={home_id}"
-        f"&date={cutoff_text}"
-    )
+    # The canonical database source_url remains a direct provider request;
+    # the immutable snapshot lists both team-specific requests above.
+    source_url = source_requests[0]["url"]
     result = create_forecast(
         database_path=database_path,
         fixture_id=fixture_id,
