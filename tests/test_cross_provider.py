@@ -119,6 +119,10 @@ def test_openfoot_fixture_is_not_matched_twice(tmp_path):
                     "2026-12-17T09:00:00Z", "unverified"))
     _staging(staging)
     report = build_cross_provider_report(core, staging)
-    assert report["summary"]["matched"] == 1
-    assert report["summary"]["unmatched_api"] == 1
-    assert report["summary"]["unmatched_openfoot"] == 0
+    # Both API records point to the same OpenFoot fixture. Neither pair
+    # can be uniquely established, so both must remain explicitly ambiguous.
+    assert report["summary"]["matched"] == 0
+    assert report["summary"]["ambiguous"] == 2
+    assert report["summary"]["unmatched_api"] == 0
+    assert report["summary"]["unmatched_openfoot"] == 1
+    assert [row["match_status"] for row in report["matches"]] == ["ambiguous", "ambiguous"]
