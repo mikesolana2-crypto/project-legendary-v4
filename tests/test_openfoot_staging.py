@@ -3,6 +3,7 @@ import sqlite3
 
 import pytest
 
+from providers.openfoot import OpenFootError
 from providers.stage_openfoot import fetch_all_pages, stage_payload, validate_snapshot
 
 
@@ -104,5 +105,18 @@ def test_fetch_all_pages_rejects_repeated_cursor():
         def get(self, endpoint, params):
             return payload
 
-    with pytest.raises(Exception, match="cursor repeated"):
+    with pytest.raises(OpenFootError, match="cursor repeated"):
         fetch_all_pages(RepeatingClient(), "comp_premier_league_aze", "2026/27")
+
+
+
+def test_fetch_all_pages_rejects_non_string_cursor():
+    payload = good_payload()
+    payload["meta"]["pagination"] = {"next_cursor": 123}
+
+    class InvalidCursorClient:
+        def matches(self, competition, season):
+            return payload
+
+    with pytest.raises(OpenFootError, match="cursor repeated or was invalid"):
+        fetch_all_pages(InvalidCursorClient(), "comp_premier_league_aze", "2026/27")
