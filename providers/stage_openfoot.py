@@ -189,6 +189,8 @@ def stage_pages(
     competition: str,
     season: str,
     database_path: str | Path,
+    *,
+    start_page_number: int = 1,
 ) -> list[dict]:
     """Stage a complete fetched page set in one SQLite transaction.
 
@@ -206,7 +208,7 @@ def stage_pages(
             page_number=page_number,
             request_cursor=request_cursor,
         )
-        for page_number, (request_cursor, payload) in enumerate(pages, start=1)
+        for page_number, (request_cursor, payload) in enumerate(pages, start=start_page_number)
     ]
     initialize_staging_db(database_path)
     with sqlite3.connect(database_path) as db:
@@ -247,6 +249,7 @@ def stage_payload(
         competition,
         season,
         database_path,
+        start_page_number=page_number,
     )[0]
 
 
