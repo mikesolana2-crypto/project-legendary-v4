@@ -112,3 +112,15 @@ def test_sync_leaves_non_final_status_pending(tmp_path):
     assert result["outcomes_recorded"] == 0
     assert result["identity_mismatches"] == 0
     assert result["still_pending"] == 1
+
+def test_sync_rejects_malformed_provider_response_without_crashing(tmp_path):
+    path, _ = _database(tmp_path)
+    client = FakeClient(None)
+
+    result = sync(path, client)
+
+    assert result["outcomes_recorded"] == 0
+    assert result["identity_mismatches"] == 1
+    assert result["still_pending"] == 1
+    with sqlite3.connect(path) as db:
+        assert db.execute("SELECT COUNT(*) FROM outcomes").fetchone()[0] == 0
