@@ -172,3 +172,28 @@ def test_multi_page_staging_preserves_each_page_cursor_and_number(tmp_path):
         ]
     assert [item["page"] for item in descriptors] == [1, 2]
     assert [item["cursor"] for item in descriptors] == [None, "cursor-2"]
+
+
+
+def test_single_page_staging_preserves_explicit_page_number(tmp_path):
+    staging = tmp_path / "openfoot-staging.sqlite3"
+    stage_payload(
+        good_payload(),
+        "comp_premier_league_aze",
+        "2026/27",
+        staging,
+        page_number=4,
+        request_cursor="cursor-4",
+    )
+    with sqlite3.connect(staging) as db:
+        descriptor = db.execute(
+            "SELECT request_descriptor FROM openfoot_snapshots"
+        ).fetchone()[0]
+    assert json.loads(descriptor) == {
+        "method": "GET",
+        "endpoint": "/v1/matches",
+        "competition": "comp_premier_league_aze",
+        "season": "2026/27",
+        "page": 4,
+        "cursor": "cursor-4",
+    }
