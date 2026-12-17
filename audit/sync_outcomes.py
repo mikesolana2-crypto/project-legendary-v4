@@ -54,7 +54,11 @@ def sync(database_path: str, client: ApiFootballClient | None = None) -> dict:
         status = ((item.get("fixture") or {}).get("status") or {}).get("short")
         goals = item.get("goals") or {}
         home_goals, away_goals = goals.get("home"), goals.get("away")
-        if status not in FINAL_STATUSES or not isinstance(home_goals, int) or not isinstance(away_goals, int):
+        valid_scores = (
+            type(home_goals) is int and home_goals >= 0
+            and type(away_goals) is int and away_goals >= 0
+        )
+        if status not in FINAL_STATUSES or not valid_scores:
             pending += 1
             continue
         source_url = f"https://v3.football.api-sports.io/fixtures?id={provider_id}"
