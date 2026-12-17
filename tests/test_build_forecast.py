@@ -59,3 +59,34 @@ def test_forecast_snapshot_records_both_team_statistics_requests(tmp_path):
     assert source_url == requests[0]["url"]
     assert payload["home_team_statistics"]["fixtures"]["played"]["home"] == 10
     assert payload["away_team_statistics"]["fixtures"]["played"]["away"] == 9
+
+
+from datetime import datetime, timezone
+
+from providers.build_forecast import _statistics_cutoff_date
+
+
+def test_statistics_cutoff_excludes_same_day_matches_for_tomorrow_fixture():
+    requested = datetime(2026, 12, 17, 10, 0, tzinfo=timezone.utc)
+    kickoff = datetime(2026, 12, 18, 19, 0, tzinfo=timezone.utc)
+    assert _statistics_cutoff_date(requested, kickoff) == "2026-12-16"
+
+
+def test_statistics_cutoff_for_today_fixture_is_previous_day():
+    requested = datetime(2026, 12, 17, 10, 0, tzinfo=timezone.utc)
+    kickoff = datetime(2026, 12, 17, 19, 0, tzinfo=timezone.utc)
+    assert _statistics_cutoff_date(requested, kickoff) == "2026-12-16"
+
+
+def test_statistics_cutoff_for_future_fixture_never_exceeds_yesterday():
+    requested = datetime(2026, 12, 17, 10, 0, tzinfo=timezone.utc)
+    kickoff = datetime(2027, 1, 10, 19, 0, tzinfo=timezone.utc)
+    assert _statistics_cutoff_date(requested, kickoff) == "2026-12-16"
+
+
+def test_statistics_cutoff_rejects_naive_timestamps():
+    requested = datetime(2026, 12, 17, 10, 0)
+    kickoff = datetime(2026, 12, 18, 19, 0, tzinfo=timezone.utc)
+    import pytest
+    with pytest.raises(ValueError, match="timezone_aware"):
+        _statistics_cutoff_date(requested, kickoff)
