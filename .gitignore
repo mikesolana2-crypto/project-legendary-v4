@@ -9,3 +9,6 @@ legendary.sqlite3
 legendary.sqlite3-shm
 legendary.sqlite3-wal
 *.db
+openfoot-staging.sqlite3
+openfoot-staging.sqlite3-shm
+openfoot-staging.sqlite3-wal
