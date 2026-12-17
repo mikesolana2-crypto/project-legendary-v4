@@ -81,8 +81,8 @@ def sync(database_path: str, client: ApiFootballClient | None = None) -> dict:
             continue
         payload = client.fixture_by_id(provider_id)
         checked += 1
-        items = payload.get("response") or []
-        if len(items) != 1 or not _provider_fixture_matches(
+        items = payload.get("response") if isinstance(payload, dict) else None
+        if not isinstance(items, list) or len(items) != 1 or not _provider_fixture_matches(
             items[0], provider_id, kickoff_text, home_team_id, away_team_id
         ):
             identity_mismatches += 1
