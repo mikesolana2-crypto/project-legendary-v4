@@ -18,6 +18,41 @@ from providers.api_football import ApiFootballClient
 FINAL_STATUSES = {"FT", "AET", "PEN"}
 
 
+def _provider_fixture_matches(item: dict, provider_id: int, kickoff_text: str,
+                              home_team_id: int, away_team_id: int) -> bool:
+    """Reject scores unless the response identifies the exact stored fixture."""
+    fixture = item.get("fixture")
+    teams = item.get("teams")
+    if not isinstance(fixture, dict) or not isinstance(teams, dict):
+        return False
+
+    returned_id = fixture.get("id")
+    if type(returned_id) is not int or returned_id != provider_id:
+        return False
+
+    home = teams.get("home")
+    away = teams.get("away")
+    if not isinstance(home, dict) or not isinstance(away, dict):
+        return False
+    if type(home.get("id")) is not int or home["id"] != home_team_id:
+        return False
+    if type(away.get("id")) is not int or away["id"] != away_team_id:
+        return False
+
+    try:
+        stored_kickoff = datetime.fromisoformat(kickoff_text.replace("Z", "+00:00"))
+        returned_kickoff_text = fixture.get("date")
+        if not isinstance(returned_kickoff_text, str):
+            return False
+        returned_kickoff = datetime.fromisoformat(returned_kickoff_text.replace("Z", "+00:00"))
+        if stored_kickoff.tzinfo is None or returned_kickoff.tzinfo is None:
+            return False
+    except (TypeError, ValueError, AttributeError):
+        return False
+
+    return stored_kickoff.astimezone(timezone.utc) == returned_kickoff.astimezone(timezone.utc)
+
+
 def sync(database_path: str, client: ApiFootballClient | None = None) -> dict:
     initialize(database_path)
     client = client or ApiFootballClient()
@@ -25,7 +60,7 @@ def sync(database_path: str, client: ApiFootballClient | None = None) -> dict:
     recent_cutoff = (now - timedelta(days=7)).isoformat().replace('+00:00', 'Z')
     with sqlite3.connect(database_path) as db:
         rows = db.execute(
-            """SELECT f.id, f.kickoff_utc
+            """SELECT f.id, f.kickoff_utc, m.home_team_id, m.away_team_id
                FROM fixtures f
                JOIN provider_fixture_metadata m ON m.fixture_id=f.id
                LEFT JOIN outcomes o ON o.fixture_id=f.id
@@ -35,8 +70,8 @@ def sync(database_path: str, client: ApiFootballClient | None = None) -> dict:
             (recent_cutoff,)
         ).fetchall()
 
-    checked = recorded = pending = 0
-    for fixture_id, kickoff_text in rows:
+    checked = recorded = pending = identity_mismatches = 0
+    for fixture_id, kickoff_text, home_team_id, away_team_id in rows:
         kickoff = datetime.fromisoformat(kickoff_text.replace("Z", "+00:00"))
         if kickoff > now:
             continue
@@ -47,9 +82,13 @@ def sync(database_path: str, client: ApiFootballClient | None = None) -> dict:
         payload = client.fixture_by_id(provider_id)
         checked += 1
         items = payload.get("response") or []
-        if not items:
+        if len(items) != 1 or not _provider_fixture_matches(
+            items[0], provider_id, kickoff_text, home_team_id, away_team_id
+        ):
+            identity_mismatches += 1
             pending += 1
             continue
+
         item = items[0]
         status = ((item.get("fixture") or {}).get("status") or {}).get("short")
         goals = item.get("goals") or {}
@@ -65,7 +104,12 @@ def sync(database_path: str, client: ApiFootballClient | None = None) -> dict:
         record(database_path, fixture_id, home_goals, away_goals,
                "API-Football completed fixture result", source_url)
         recorded += 1
-    return {"checked": checked, "outcomes_recorded": recorded, "still_pending": pending}
+    return {
+        "checked": checked,
+        "outcomes_recorded": recorded,
+        "still_pending": pending,
+        "identity_mismatches": identity_mismatches,
+    }
 
 
 if __name__ == "__main__":
