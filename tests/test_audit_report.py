@@ -1,3 +1,4 @@
+import hashlib
 import json
 import sqlite3
 
@@ -14,12 +15,18 @@ def test_audit_scores_only_forecasts_created_before_kickoff(tmp_path):
         "home_win": 0.6, "draw": 0.25, "away_win": 0.15,
         "over_2_5": 0.55, "btts_yes": 0.5,
     }
+    snapshot_payload = '{}'
+    snapshot_hash = hashlib.sha256(snapshot_payload.encode()).hexdigest()
+    snapshot_payload = '{}'
+    snapshot_hash = hashlib.sha256(snapshot_payload.encode()).hexdigest()
+    snapshot_payload = '{}'
+    snapshot_hash = hashlib.sha256(snapshot_payload.encode()).hexdigest()
     with sqlite3.connect(path) as db:
         db.execute("""INSERT INTO fixtures VALUES
         ('f','League','Home','Away','2099-01-02T00:00:00Z','Official',
          'https://official.example/f','2099-01-01T00:00:00Z','verified')""")
         db.execute("""INSERT INTO data_snapshots VALUES
-        ('s','f','2099-01-01T01:00:00Z','Official','https://official.example/s','{}','hash')""")
+        ('s','f','2099-01-01T01:00:00Z','Official','https://official.example/s',? ,?)""", (snapshot_payload, snapshot_hash))
         db.execute("""INSERT INTO predictions VALUES
         ('p','f','s','2099-01-01T02:00:00Z','test',1.2,0.8,?,'active')""",
                    (json.dumps(probabilities),))
@@ -43,7 +50,7 @@ def test_post_kickoff_forecast_is_excluded(tmp_path):
         ('f','League','Home','Away','2099-01-02T00:00:00Z','Official',
          'https://official.example/f','2099-01-01T00:00:00Z','verified')""")
         db.execute("""INSERT INTO data_snapshots VALUES
-        ('s','f','2099-01-02T01:00:00Z','Official','https://official.example/s','{}','hash')""")
+        ('s','f','2099-01-02T01:00:00Z','Official','https://official.example/s',?,?)""", (snapshot_payload, snapshot_hash))
         db.execute("""INSERT INTO predictions VALUES
         ('p','f','s','2099-01-02T01:00:00Z','test',1.2,0.8,?,'active')""",
                    (json.dumps(probabilities),))
@@ -68,7 +75,7 @@ def test_report_includes_calibration_and_model_segments(tmp_path):
         ('cal','League A','Home','Away','2099-01-02T00:00:00Z','Official',
          'https://official.example/f','2099-01-01T00:00:00Z','verified')""")
         db.execute("""INSERT INTO data_snapshots VALUES
-        ('cal-s','cal','2099-01-01T01:00:00Z','Official','https://official.example/s','{}','hash')""")
+        ('cal-s','cal','2099-01-01T01:00:00Z','Official','https://official.example/s',?,?)""", (snapshot_payload, snapshot_hash))
         db.execute("""INSERT INTO predictions VALUES
         ('cal-p','cal','cal-s','2099-01-01T02:00:00Z','model-a',1.2,0.8,?,'active')""",
                    (json.dumps(probabilities),))
@@ -78,3 +85,52 @@ def test_report_includes_calibration_and_model_segments(tmp_path):
     assert report["calibration"]["btts_yes"][0]["count"] == 1
     assert report["segments"]["competition"]["League A"]["scored_forecasts_1x2"] == 1
     assert report["segments"]["model_version"]["model-a"]["1x2_brier"] is not None
+
+
+def test_audit_excludes_snapshot_captured_after_forecast(tmp_path):
+    path = str(tmp_path / "late-snapshot.db")
+    initialize(path)
+    probabilities = {"home_win": 0.6, "draw": 0.25, "away_win": 0.15, "over_2_5": 0.55, "btts_yes": 0.5}
+    payload = '{}'
+    digest = hashlib.sha256(payload.encode()).hexdigest()
+    with sqlite3.connect(path) as db:
+        db.execute("""INSERT INTO fixtures VALUES ('f','League','Home','Away','2099-01-02T00:00:00Z','Official','https://official.example/f','2099-01-01T00:00:00Z','verified')""")
+        db.execute("""INSERT INTO data_snapshots VALUES ('s','f','2099-01-01T03:00:00Z','Official','https://official.example/s',?,?)""", (payload, digest))
+        db.execute("""INSERT INTO predictions VALUES ('p','f','s','2099-01-01T02:00:00Z','test',1.2,0.8,?,'active')""", (json.dumps(probabilities),))
+        db.execute("""INSERT INTO outcomes VALUES ('f','2099-01-03T00:00:00Z',2,1,'Official','https://official.example/result')""")
+    report = build_report(path)
+    assert report["eligible_forecasts"] == 0
+    assert report["excluded_invalid_snapshots"] == 1
+
+
+def test_audit_excludes_outcome_recorded_before_kickoff(tmp_path):
+    path = str(tmp_path / "early-outcome.db")
+    initialize(path)
+    probabilities = {"home_win": 0.6, "draw": 0.25, "away_win": 0.15, "over_2_5": 0.55, "btts_yes": 0.5}
+    payload = '{}'
+    digest = hashlib.sha256(payload.encode()).hexdigest()
+    with sqlite3.connect(path) as db:
+        db.execute("""INSERT INTO fixtures VALUES ('f','League','Home','Away','2099-01-02T00:00:00Z','Official','https://official.example/f','2099-01-01T00:00:00Z','verified')""")
+        db.execute("""INSERT INTO data_snapshots VALUES ('s','f','2099-01-01T01:00:00Z','Official','https://official.example/s',?,?)""", (payload, digest))
+        db.execute("""INSERT INTO predictions VALUES ('p','f','s','2099-01-01T02:00:00Z','test',1.2,0.8,?,'active')""", (json.dumps(probabilities),))
+        db.execute("""INSERT INTO outcomes VALUES ('f','2099-01-01T23:00:00Z',2,1,'Official','https://official.example/result')""")
+    report = build_report(path)
+    assert report["eligible_forecasts"] == 0
+    assert report["excluded_pre_kickoff_outcomes"] == 1
+
+
+def test_audit_excludes_snapshot_linked_to_different_fixture(tmp_path):
+    path = str(tmp_path / "wrong-snapshot.db")
+    initialize(path)
+    probabilities = {"home_win": 0.6, "draw": 0.25, "away_win": 0.15, "over_2_5": 0.55, "btts_yes": 0.5}
+    payload = '{}'
+    digest = hashlib.sha256(payload.encode()).hexdigest()
+    with sqlite3.connect(path) as db:
+        db.execute("""INSERT INTO fixtures VALUES ('f','League','Home','Away','2099-01-02T00:00:00Z','Official','https://official.example/f','2099-01-01T00:00:00Z','verified')""")
+        db.execute("""INSERT INTO fixtures VALUES ('other','League','Other','Away2','2099-01-02T00:00:00Z','Official','https://official.example/other','2099-01-01T00:00:00Z','verified')""")
+        db.execute("""INSERT INTO data_snapshots VALUES ('s','other','2099-01-01T01:00:00Z','Official','https://official.example/s',?,?)""", (payload, digest))
+        db.execute("""INSERT INTO predictions VALUES ('p','f','s','2099-01-01T02:00:00Z','test',1.2,0.8,?,'active')""", (json.dumps(probabilities),))
+        db.execute("""INSERT INTO outcomes VALUES ('f','2099-01-03T00:00:00Z',2,1,'Official','https://official.example/result')""")
+    report = build_report(path)
+    assert report["eligible_forecasts"] == 0
+    assert report["excluded_invalid_snapshots"] == 1
