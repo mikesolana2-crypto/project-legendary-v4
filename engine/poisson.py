@@ -9,12 +9,18 @@ import math
 from typing import Any
 
 
+def _validate_rate(rate: float, field: str = "rate") -> None:
+    if isinstance(rate, bool) or not isinstance(rate, (int, float)):
+        raise ValueError(f"{field} must be a finite non-negative number")
+    if not math.isfinite(rate) or rate < 0:
+        raise ValueError(f"{field} must be a finite non-negative number")
+
+
 def poisson_pmf(goals: int, rate: float) -> float:
     """Return P(X=goals) for a Poisson variable with mean rate."""
-    if not isinstance(goals, int) or goals < 0:
+    if type(goals) is not int or goals < 0:
         raise ValueError("goals must be a non-negative integer")
-    if not math.isfinite(rate) or rate < 0:
-        raise ValueError("rate must be a finite non-negative number")
+    _validate_rate(rate)
     if rate == 0:
         return 1.0 if goals == 0 else 0.0
     return math.exp(-rate + goals * math.log(rate) - math.lgamma(goals + 1))
@@ -26,11 +32,9 @@ def score_matrix(home_lambda: float, away_lambda: float, max_goals: int = 12) ->
     Normalization makes the finite matrix sum to one. The truncation limit is
     included in the returned metadata by callers when needed.
     """
-    if not math.isfinite(home_lambda) or home_lambda < 0:
-        raise ValueError("home_lambda must be finite and non-negative")
-    if not math.isfinite(away_lambda) or away_lambda < 0:
-        raise ValueError("away_lambda must be finite and non-negative")
-    if not isinstance(max_goals, int) or max_goals < 1:
+    _validate_rate(home_lambda, "home_lambda")
+    _validate_rate(away_lambda, "away_lambda")
+    if type(max_goals) is not int or max_goals < 1:
         raise ValueError("max_goals must be an integer >= 1")
 
     home = [poisson_pmf(i, home_lambda) for i in range(max_goals + 1)]
