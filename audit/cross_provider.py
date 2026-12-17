@@ -166,20 +166,34 @@ def build_cross_provider_report(core_database, staging_database,
         if all(key):
             by_teams.setdefault(key, []).append(row)
 
-    matches, used_open = [], set()
-    unmatched_api = ambiguous = 0
-    for api in api_rows:
+    # Build the complete candidate graph before assigning any pair. A greedy
+    # one-pass match can hide collisions: whichever API row happens to be read
+    # first would consume the OpenFoot row and make the other look merely absent.
+    candidates_by_api = {}
+    api_indices_by_open = {}
+    for api_index, api in enumerate(api_rows):
         key = (_team_key(api["home_team"]), _team_key(api["away_team"]))
         api_time = _parse_time(api["kickoff_utc"])
         candidates = []
         if all(key) and api_time:
             for candidate in by_teams.get(key, []):
-                if candidate["fixture_id"] in used_open:
-                    continue
                 other_time = _parse_time(candidate["kickoff_utc"])
                 if other_time and abs((api_time - other_time).total_seconds()) <= kickoff_tolerance_seconds:
                     candidates.append(candidate)
-        if len(candidates) != 1:
+        candidates_by_api[api_index] = candidates
+        for candidate in candidates:
+            api_indices_by_open.setdefault(candidate["fixture_id"], []).append(api_index)
+
+    matches, used_open = [], set()
+    unmatched_api = ambiguous = 0
+    for api_index, api in enumerate(api_rows):
+        candidates = candidates_by_api[api_index]
+        contested = [
+            candidate for candidate in candidates
+            if len(api_indices_by_open.get(candidate["fixture_id"], [])) > 1
+        ]
+        is_unique_pair = len(candidates) == 1 and not contested
+        if not is_unique_pair:
             if candidates:
                 ambiguous += 1
                 state = "ambiguous"
@@ -191,11 +205,16 @@ def build_cross_provider_report(core_database, staging_database,
                 "api_home_team": api["home_team"], "api_away_team": api["away_team"],
                 "api_kickoff_utc": api["kickoff_utc"], "api_source": api["source_name"],
                 "openfoot_candidates": len(candidates),
+                "competing_api_fixtures": max(
+                    (len(api_indices_by_open.get(c["fixture_id"], [])) for c in candidates),
+                    default=0,
+                ),
             })
             continue
 
         other = candidates[0]
         used_open.add(other["fixture_id"])
+        api_time = _parse_time(api["kickoff_utc"])
         api_status, open_status = api.get("status"), other.get("status")
         api_state, open_state = _canonical_status(api_status), _canonical_status(open_status)
         status_comparison = (

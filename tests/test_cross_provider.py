@@ -119,6 +119,31 @@ def test_openfoot_fixture_is_not_matched_twice(tmp_path):
                     "2026-12-17T09:00:00Z", "unverified"))
     _staging(staging)
     report = build_cross_provider_report(core, staging)
-    assert report["summary"]["matched"] == 1
-    assert report["summary"]["unmatched_api"] == 1
-    assert report["summary"]["unmatched_openfoot"] == 0
+    assert report["summary"]["matched"] == 0
+    assert report["summary"]["unmatched_api"] == 0
+    assert report["summary"]["ambiguous"] == 2
+    assert report["summary"]["unmatched_openfoot"] == 1
+
+
+def test_one_api_fixture_with_multiple_openfoot_candidates_is_ambiguous(tmp_path):
+    core, staging = tmp_path / "core.db", tmp_path / "staging.db"
+    _core(core)
+    _staging(staging)
+    with sqlite3.connect(staging) as db:
+        match = {
+            "id": "open-2", "competitionId": "comp_premier_league_aze",
+            "kickoffAt": "2026-12-17T14:31:00Z", "status": "scheduled",
+            "homeTeam": {"id": "home", "name": "Qarabağ FK"},
+            "awayTeam": {"id": "away", "name": "FC Kapaz"}, "score": None,
+        }
+        db.execute(
+            "INSERT INTO openfoot_snapshots VALUES (?,?,?,?,?,?,?,?,?)",
+            ("stage-2", "2026-12-17T12:01:00Z", "comp_premier_league_aze",
+             "2026/27", "{}", "hash-2", "{}", "{}",
+             json.dumps({"data": [match]})),
+        )
+    report = build_cross_provider_report(core, staging)
+    assert report["summary"]["matched"] == 0
+    assert report["summary"]["ambiguous"] == 1
+    assert report["matches"][0]["openfoot_candidates"] == 2
+    assert report["summary"]["unmatched_openfoot"] == 2
