@@ -3,7 +3,7 @@ import sqlite3
 
 import pytest
 
-from providers.stage_openfoot import stage_payload, validate_snapshot
+from providers.stage_openfoot import fetch_all_pages, stage_payload, validate_snapshot
 
 
 def good_payload():
@@ -60,3 +60,49 @@ def test_staged_snapshots_are_append_only(tmp_path):
     with sqlite3.connect(staging) as db:
         with pytest.raises(sqlite3.IntegrityError, match="immutable"):
             db.execute("DELETE FROM openfoot_snapshots")
+
+
+
+def test_fetch_all_pages_follows_cursors_and_stops_at_last_page():
+    first = good_payload()
+    first["meta"]["total_count"] = 2
+    first["meta"]["pagination"] = {"next_cursor": "cursor-2"}
+    second = good_payload()
+    second["data"][0]["id"] = "match-2"
+    second["meta"]["total_count"] = 2
+    second["meta"]["pagination"] = {"next_cursor": None}
+
+    class FakeClient:
+        def __init__(self):
+            self.calls = []
+
+        def matches(self, competition, season):
+            self.calls.append(("first", competition, season))
+            return first
+
+        def get(self, endpoint, params):
+            self.calls.append((endpoint, params))
+            return second
+
+    client = FakeClient()
+    pages = fetch_all_pages(client, "comp_premier_league_aze", "2026/27")
+
+    assert len(pages) == 2
+    assert pages[0][0] is None
+    assert pages[1][0] == "cursor-2"
+    assert client.calls[1][1]["cursor"] == "cursor-2"
+
+
+def test_fetch_all_pages_rejects_repeated_cursor():
+    payload = good_payload()
+    payload["meta"]["pagination"] = {"next_cursor": "same-cursor"}
+
+    class RepeatingClient:
+        def matches(self, competition, season):
+            return payload
+
+        def get(self, endpoint, params):
+            return payload
+
+    with pytest.raises(Exception, match="cursor repeated"):
+        fetch_all_pages(RepeatingClient(), "comp_premier_league_aze", "2026/27")
