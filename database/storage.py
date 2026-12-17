@@ -22,16 +22,27 @@ def initialize(database_path: str = "legendary.sqlite3") -> None:
 def dashboard_data(database_path: str = "legendary.sqlite3") -> dict:
     with connect(database_path) as db:
         fixtures = [dict(row) for row in db.execute("""
-            SELECT id, competition, home_team, away_team, kickoff_utc,
-                   verification_status, source_name
-            FROM fixtures
-            WHERE verification_status = 'verified'
-            ORDER BY kickoff_utc
+            SELECT f.id, f.competition, f.home_team, f.away_team, f.kickoff_utc,
+                   f.verification_status, f.source_name,
+                   v.source_name AS verification_source_name,
+                   v.source_url AS verification_source_url,
+                   v.verified_at_utc AS verification_verified_at_utc,
+                   v.method AS verification_method,
+                   v.notes AS verification_notes
+            FROM fixtures f
+            LEFT JOIN fixture_verifications v
+              ON v.verification_id = (
+                  SELECT verification_id FROM fixture_verifications
+                  WHERE fixture_id = f.id
+                  ORDER BY verified_at_utc DESC, verification_id DESC LIMIT 1
+              )
+            WHERE f.verification_status = 'verified'
+            ORDER BY f.kickoff_utc
             LIMIT 100
         """)]
         verification_queue = [dict(row) for row in db.execute("""
             SELECT id, competition, home_team, away_team, kickoff_utc,
-                   source_name, source_url
+                   source_name, source_url, retrieved_at_utc
             FROM fixtures
             WHERE verification_status = 'unverified'
             ORDER BY kickoff_utc
