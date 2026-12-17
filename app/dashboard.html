@@ -79,8 +79,11 @@ function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&l
 function localKickoff(value){const d=new Date(value);if(Number.isNaN(d.getTime()))return esc(value);return new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Tbilisi",weekday:"short",day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit",hour12:false}).format(d)+" · GE";}
 function fixtureCard(f,needsVerification){
  const id=encodeURIComponent(f.id);
- const form=needsVerification?'<div class="verifyform"><label>Official source name<input id="source-'+esc(f.id)+'" maxlength="200" placeholder="Official league or club"></label><label>Official fixture URL<input id="url-'+esc(f.id)+'" type="url" maxlength="2048" placeholder="https://…"></label><button onclick="verifyFixture(\''+id+'\')">Confirm official fixture</button></div>':'';
- return '<article class="fixture"><div class="fixturetop"><span class="league">'+esc(f.competition)+'</span><span class="tag">'+(needsVerification?'UNVERIFIED':'VERIFIED')+'</span></div><div class="teams">'+esc(f.home_team)+' <span style="color:#a88bd1">vs</span> '+esc(f.away_team)+'</div><div class="meta">'+localKickoff(f.kickoff_utc)+'<br>Source: '+esc(f.source_name)+'</div>'+form+'</article>';
+ const form=needsVerification?'<div class="verifyform"><label>Official source name<input id="source-'+esc(f.id)+'" maxlength="200" placeholder="Official league or club"></label><label>Official fixture URL<input id="url-'+esc(f.id)+'" type="url" maxlength="2048" placeholder="https://…"></label><label>Review notes (optional)<input id="notes-'+esc(f.id)+'" maxlength="1000" placeholder="What did you confirm?"></label><button onclick="verifyFixture(\\''+id+'\\')">Save verification evidence</button></div>':'';
+ const evidence=f.verification_source_name
+  ?'<br>Verified against: '+esc(f.verification_source_name)+' · '+esc(f.verification_verified_at_utc)+'<br><a href="'+esc(f.verification_source_url)+'" target="_blank" rel="noopener noreferrer">Open verification evidence</a>'
+  :'<br>Legacy verification · evidence not recorded';
+ return '<article class="fixture"><div class="fixturetop"><span class="league">'+esc(f.competition)+'</span><span class="tag">'+(needsVerification?'UNVERIFIED':'VERIFIED')+'</span></div><div class="teams">'+esc(f.home_team)+' <span style="color:#a88bd1">vs</span> '+esc(f.away_team)+'</div><div class="meta">'+localKickoff(f.kickoff_utc)+'<br>Original provider: '+esc(f.source_name)+(needsVerification?'':evidence)+'</div>'+form+'</article>';
 }
 function filteredQueue(){
  const q=document.getElementById("search").value.trim().toLowerCase(), league=document.getElementById("competition").value, sort=document.getElementById("sort").value;
@@ -97,9 +100,9 @@ function renderFixtures(){
  document.getElementById("fixtures").innerHTML=verified.length?verified.map(f=>fixtureCard(f,false)).join(""):'<div class="empty">No verified fixtures yet. This is expected until an official source is checked.</div>';
 }
 async function verifyFixture(encodedId){
- const id=decodeURIComponent(encodedId), name=document.getElementById("source-"+id).value.trim(), url=document.getElementById("url-"+id).value.trim();
+ const id=decodeURIComponent(encodedId), name=document.getElementById("source-"+id).value.trim(), url=document.getElementById("url-"+id).value.trim(), notes=document.getElementById("notes-"+id).value.trim();
  if(!name||!url.startsWith("https://")){document.getElementById("error").textContent="Enter the official source name and a valid HTTPS URL.";return;}
- try{const r=await fetch("/api/fixtures/"+encodeURIComponent(id)+"/verify",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({source_name:name,source_url:url})});if(!r.ok){const b=await r.json();throw new Error(b.detail||"Verification failed");}await load();}catch(e){document.getElementById("error").textContent=e.message;}
+ try{const r=await fetch("/api/fixtures/"+encodeURIComponent(id)+"/verify",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({source_name:name,source_url:url,notes})});if(!r.ok){const b=await r.json();throw new Error(b.detail||"Verification failed");}await load();}catch(e){document.getElementById("error").textContent=e.message;}
 }
 function renderAudit(a){
  const el=document.getElementById("audit");
