@@ -17,6 +17,7 @@ from database.storage import initialize
 from engine.expected_goals import estimate_expected_goals
 from engine.forecast import create_forecast
 from providers.api_football import ApiFootballClient
+from providers.team_cache import cached_team_statistics
 
 
 def _statistics_cutoff_date(request_started: datetime, kickoff: datetime) -> str:
@@ -58,8 +59,10 @@ def build(database_path: str, fixture_id: str, client: ApiFootballClient | None 
     # day, even for tomorrow's fixtures, because later matches today could
     # otherwise leak into an earlier forecast.
     cutoff_text = _statistics_cutoff_date(request_started, kickoff)
-    home_response = client.team_statistics(league_id, season, home_id, cutoff_text)
-    away_response = client.team_statistics(league_id, season, away_id, cutoff_text)
+    home_response, home_captured, home_cached = cached_team_statistics(
+        database_path, client, league_id, season, home_id, cutoff_text)
+    away_response, away_captured, away_cached = cached_team_statistics(
+        database_path, client, league_id, season, away_id, cutoff_text)
     home_stats = home_response.get("response")
     away_stats = away_response.get("response")
     if not isinstance(home_stats, dict) or not isinstance(away_stats, dict):
@@ -95,6 +98,10 @@ def build(database_path: str, fixture_id: str, client: ApiFootballClient | None 
         "away_team_id": away_id,
         "captured_at_utc": captured.isoformat().replace("+00:00", "Z"),
         "statistics_cutoff_date": cutoff_text,
+        "team_statistics_cache": {
+            "home": {"captured_at_utc": home_captured, "reused": home_cached},
+            "away": {"captured_at_utc": away_captured, "reused": away_cached},
+        },
         "source_requests": source_requests,
         "estimator": estimates,
         "home_team_statistics": home_stats,
