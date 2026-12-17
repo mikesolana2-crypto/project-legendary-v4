@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+from collections import Counter
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
@@ -91,7 +92,8 @@ def validate_matches(payload: dict) -> dict:
         raise ValueError("matches payload must contain a data list")
 
     ids = [m.get("id") for m in matches if isinstance(m, dict)]
-    duplicate_ids = sorted({item for item in ids if ids.count(item) > 1 and item})
+    id_counts = Counter(item for item in ids if isinstance(item, str) and item)
+    duplicate_ids = sorted(item for item, count in id_counts.items() if count > 1)
     invalid = []
     finished = 0
     scored = 0
@@ -104,19 +106,22 @@ def validate_matches(payload: dict) -> dict:
         if missing:
             invalid.append({"index": index, "reason": "missing_fields", "fields": missing})
             continue
+        if not isinstance(match["homeTeam"], dict) or not isinstance(match["awayTeam"], dict):
+            invalid.append({"index": index, "reason": "team_not_object"})
+            continue
         if match["status"] == "finished":
             finished += 1
             score = match.get("score")
-            if (
-                isinstance(score, dict)
-                and isinstance(score.get("home"), int)
-                and isinstance(score.get("away"), int)
-                and score["home"] >= 0
-                and score["away"] >= 0
-            ):
+            home_score = score.get("home") if isinstance(score, dict) else None
+            away_score = score.get("away") if isinstance(score, dict) else None
+            # bool is a subclass of int in Python; explicitly reject it as a score.
+            valid_home = isinstance(home_score, int) and not isinstance(home_score, bool)
+            valid_away = isinstance(away_score, int) and not isinstance(away_score, bool)
+            if valid_home and valid_away and home_score >= 0 and away_score >= 0:
                 scored += 1
 
-    meta = payload.get("meta") or {}
+    meta = payload.get("meta")
+    meta = meta if isinstance(meta, dict) else {}
     return {
         "total": len(matches),
         "finished": finished,
