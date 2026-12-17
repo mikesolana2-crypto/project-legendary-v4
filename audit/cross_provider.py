@@ -166,20 +166,32 @@ def build_cross_provider_report(core_database, staging_database,
         if all(key):
             by_teams.setdefault(key, []).append(row)
 
-    matches, used_open = [], set()
-    unmatched_api = ambiguous = 0
+    # Build the complete candidate graph before assigning any pairs. A greedy
+    # one-at-a-time match can hide ambiguity when multiple API rows point to
+    # the same OpenFoot fixture: the first row would consume it and later rows
+    # would incorrectly appear merely unmatched.
+    candidate_map = []
+    reverse_counts = {}
     for api in api_rows:
         key = (_team_key(api["home_team"]), _team_key(api["away_team"]))
         api_time = _parse_time(api["kickoff_utc"])
         candidates = []
         if all(key) and api_time:
             for candidate in by_teams.get(key, []):
-                if candidate["fixture_id"] in used_open:
-                    continue
                 other_time = _parse_time(candidate["kickoff_utc"])
                 if other_time and abs((api_time - other_time).total_seconds()) <= kickoff_tolerance_seconds:
                     candidates.append(candidate)
-        if len(candidates) != 1:
+                    reverse_counts[candidate["fixture_id"]] = reverse_counts.get(candidate["fixture_id"], 0) + 1
+        candidate_map.append(candidates)
+
+    matches, used_open = [], set()
+    unmatched_api = ambiguous = 0
+    for api, candidates in zip(api_rows, candidate_map):
+        globally_unique = (
+            len(candidates) == 1
+            and reverse_counts.get(candidates[0]["fixture_id"], 0) == 1
+        )
+        if not globally_unique:
             if candidates:
                 ambiguous += 1
                 state = "ambiguous"
@@ -196,6 +208,7 @@ def build_cross_provider_report(core_database, staging_database,
 
         other = candidates[0]
         used_open.add(other["fixture_id"])
+        api_time = _parse_time(api["kickoff_utc"])
         api_status, open_status = api.get("status"), other.get("status")
         api_state, open_state = _canonical_status(api_status), _canonical_status(open_status)
         status_comparison = (
