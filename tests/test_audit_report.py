@@ -17,10 +17,6 @@ def test_audit_scores_only_forecasts_created_before_kickoff(tmp_path):
     }
     snapshot_payload = '{}'
     snapshot_hash = hashlib.sha256(snapshot_payload.encode()).hexdigest()
-    snapshot_payload = '{}'
-    snapshot_hash = hashlib.sha256(snapshot_payload.encode()).hexdigest()
-    snapshot_payload = '{}'
-    snapshot_hash = hashlib.sha256(snapshot_payload.encode()).hexdigest()
     with sqlite3.connect(path) as db:
         db.execute("""INSERT INTO fixtures VALUES
         ('f','League','Home','Away','2099-01-02T00:00:00Z','Official',
@@ -41,6 +37,8 @@ def test_audit_scores_only_forecasts_created_before_kickoff(tmp_path):
 def test_post_kickoff_forecast_is_excluded(tmp_path):
     path = str(tmp_path / "late.db")
     initialize(path)
+    snapshot_payload = '{}'
+    snapshot_hash = hashlib.sha256(snapshot_payload.encode()).hexdigest()
     probabilities = {
         "home_win": 0.6, "draw": 0.25, "away_win": 0.15,
         "over_2_5": 0.55, "btts_yes": 0.5,
@@ -66,6 +64,8 @@ def test_post_kickoff_forecast_is_excluded(tmp_path):
 def test_report_includes_calibration_and_model_segments(tmp_path):
     path = str(tmp_path / "calibration.db")
     initialize(path)
+    snapshot_payload = '{}'
+    snapshot_hash = hashlib.sha256(snapshot_payload.encode()).hexdigest()
     probabilities = {
         "home_win": 0.6, "draw": 0.25, "away_win": 0.15,
         "over_2_5": 0.55, "btts_yes": 0.5,
