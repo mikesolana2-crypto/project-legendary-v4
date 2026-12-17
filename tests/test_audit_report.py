@@ -134,3 +134,20 @@ def test_audit_excludes_snapshot_linked_to_different_fixture(tmp_path):
     report = build_report(path)
     assert report["eligible_forecasts"] == 0
     assert report["excluded_invalid_snapshots"] == 1
+
+
+def test_audit_reports_malformed_probabilities_without_crashing(tmp_path):
+    path = str(tmp_path / "bad-probabilities.db")
+    initialize(path)
+    payload = '{}'
+    digest = hashlib.sha256(payload.encode()).hexdigest()
+    with sqlite3.connect(path) as db:
+        db.execute("""INSERT INTO fixtures VALUES ('f','League','Home','Away','2099-01-02T00:00:00Z','Official','https://official.example/f','2099-01-01T00:00:00Z','verified')""")
+        db.execute("""INSERT INTO data_snapshots VALUES ('s','f','2099-01-01T01:00:00Z','Official','https://official.example/s',?,?)""", (payload, digest))
+        db.execute("""INSERT INTO predictions VALUES ('p','f','s','2099-01-01T02:00:00Z','test',1.2,0.8,?,'active')""", (json.dumps({"home_win": None}),))
+        db.execute("""INSERT INTO outcomes VALUES ('f','2099-01-03T00:00:00Z',2,1,'Official','https://official.example/result')""")
+    report = build_report(path)
+    assert report["eligible_forecasts"] == 1
+    assert report["scored_forecasts_1x2"] == 0
+    assert report["invalid_probability_values"] == 3
+    assert report["metrics"]["1x2_brier"] is None

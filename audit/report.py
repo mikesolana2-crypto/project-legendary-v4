@@ -116,11 +116,16 @@ def build_report(database_path: str = "legendary.sqlite3") -> dict:
         "model_version": defaultdict(lambda: defaultdict(list)),
     }
     scored_1x2 = 0
+    invalid_probability_values = 0
 
     for hg, ag, p, competition, model_version in eligible:
         outcome = 0 if hg > ag else 1 if hg == ag else 2
-        vector = [float(p[k]) for k in ("home_win", "draw", "away_win")]
-        if all(math.isfinite(v) and 0 <= v <= 1 for v in vector) and math.isclose(sum(vector), 1.0, abs_tol=1e-8):
+        try:
+            vector = [float(p[k]) for k in ("home_win", "draw", "away_win")]
+        except (KeyError, TypeError, ValueError):
+            vector = []
+        if (len(vector) == 3 and all(math.isfinite(v) and 0 <= v <= 1 for v in vector)
+                and math.isclose(sum(vector), 1.0, abs_tol=1e-8)):
             brier = sum(
                 (value - (1.0 if index == outcome else 0.0)) ** 2
                 for index, value in enumerate(vector)
@@ -133,24 +138,36 @@ def build_report(database_path: str = "legendary.sqlite3") -> dict:
             segment_values["model_version"][model_version]["1x2_brier"].append(brier)
             for index, key in enumerate(("home_win", "draw", "away_win")):
                 calibration_pairs[f"1x2_{key}"].append((vector[index], outcome == index))
+        else:
+            invalid_probability_values += 1
 
         actual_over = hg + ag >= 3
-        over_probability = float(p["over_2_5"])
+        try:
+            over_probability = float(p["over_2_5"])
+        except (KeyError, TypeError, ValueError):
+            over_probability = math.nan
         if math.isfinite(over_probability) and 0 <= over_probability <= 1:
             metric_values["over_2_5_brier"].append((over_probability - float(actual_over)) ** 2)
             metric_values["over_2_5_log_loss"].append(
                 -math.log(max(1e-15, over_probability if actual_over else 1 - over_probability))
             )
             calibration_pairs["over_2_5"].append((over_probability, actual_over))
+        else:
+            invalid_probability_values += 1
 
         actual_btts = hg > 0 and ag > 0
-        btts_probability = float(p["btts_yes"])
+        try:
+            btts_probability = float(p["btts_yes"])
+        except (KeyError, TypeError, ValueError):
+            btts_probability = math.nan
         if math.isfinite(btts_probability) and 0 <= btts_probability <= 1:
             metric_values["btts_brier"].append((btts_probability - float(actual_btts)) ** 2)
             metric_values["btts_log_loss"].append(
                 -math.log(max(1e-15, btts_probability if actual_btts else 1 - btts_probability))
             )
             calibration_pairs["btts_yes"].append((btts_probability, actual_btts))
+        else:
+            invalid_probability_values += 1
 
     metrics = {
         key: (sum(values) / len(values) if values else None)
@@ -170,6 +187,7 @@ def build_report(database_path: str = "legendary.sqlite3") -> dict:
     return {
         "eligible_forecasts": len(eligible),
         "scored_forecasts_1x2": scored_1x2,
+        "invalid_probability_values": invalid_probability_values,
         "excluded_post_kickoff_forecasts": excluded_post_kickoff,
         "excluded_invalid_snapshots": excluded_invalid_snapshot,
         "excluded_pre_kickoff_outcomes": excluded_pre_kickoff_outcome,
