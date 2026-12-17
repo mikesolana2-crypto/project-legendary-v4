@@ -25,6 +25,20 @@ def _parse_time(value):
         return None
 
 
+def _canonical_status(value):
+    """Map provider-specific labels to comparable broad match states."""
+    if not isinstance(value, str) or not value.strip():
+        return None
+    status = value.strip().casefold()
+    if status in {"ns", "not started", "scheduled", "timed"}:
+        return "scheduled"
+    if status in {"ft", "aet", "pen", "finished", "after extra time", "after penalties"}:
+        return "finished"
+    if status in {"1h", "2h", "ht", "et", "p", "live", "inplay", "in_play"}:
+        return "live"
+    return status
+
+
 def _team_key(value):
     if not isinstance(value, str):
         return ""
@@ -160,6 +174,8 @@ def build_cross_provider_report(core_database, staging_database,
         candidates = []
         if all(key) and api_time:
             for candidate in by_teams.get(key, []):
+                if candidate["fixture_id"] in used_open:
+                    continue
                 other_time = _parse_time(candidate["kickoff_utc"])
                 if other_time and abs((api_time - other_time).total_seconds()) <= kickoff_tolerance_seconds:
                     candidates.append(candidate)
@@ -181,12 +197,13 @@ def build_cross_provider_report(core_database, staging_database,
         other = candidates[0]
         used_open.add(other["fixture_id"])
         api_status, open_status = api.get("status"), other.get("status")
+        api_state, open_state = _canonical_status(api_status), _canonical_status(open_status)
         status_comparison = (
-            "same" if api_status and open_status and api_status.casefold() == open_status.casefold()
-            else "different" if api_status and open_status else "not_available"
+            "same" if api_state and open_state and api_state == open_state
+            else "different" if api_state and open_state else "not_available"
         )
         result_comparison = "not_comparable"
-        if api_status and open_status and api_status.casefold() in {"ft", "finished"} and open_status.casefold() == "finished":
+        if api_state == "finished" and open_state == "finished":
             if api["home_goals"] is not None and other["home_goals"] is not None:
                 result_comparison = "agree" if (api["home_goals"], api["away_goals"]) == (other["home_goals"], other["away_goals"]) else "disagree"
             else:
