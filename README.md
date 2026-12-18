@@ -73,6 +73,9 @@ match's kickoff. This is research-only because the provider has no immutable
 historical snapshots. Follow the provider's cache and low-frequency request guidance. See [the OpenLigaDB evaluation](OPENLIGADB_EVALUATION.md)
 before using it. Public attribution and ODbL share-alike obligations apply.
 
+You can also run this without installing anything locally: open the repository's **Actions** tab, choose **OpenLigaDB historical backtest**, select **Run workflow**, and enter a league shortcut and four-digit season starting year. The workflow stages the snapshot, runs the chronology-safe backtest, and exports JSON and CSV diagnostics. When it finishes, download the **openligadb-backtest** artifact from that run; it contains the SQLite snapshot and both reports. Artifacts are retained for 14 days. Each manual run makes a lightweight last-change check and downloads the season only when the provider marker has changed. This is a manual research workflow, not a scheduled job.
+
+
 ## Forecast pipeline
 
 The baseline includes an automated goal-rate estimate from API-Football team statistics. It uses home/away goals-for and goals-against averages, then shrinks small samples toward a documented 1.35 goals-per-team prior. This is a goal-based proxy, **not provider xG**. It requires competition coverage and enough home/away matches. A same-day fixture uses yesterday as the statistics cutoff to avoid same-day leakage.
