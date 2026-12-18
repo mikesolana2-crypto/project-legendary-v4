@@ -137,6 +137,15 @@ def audit():
     return build_report(DB_PATH)
 
 
+@app.get("/api/provider-usage", dependencies=[Depends(require_dashboard_auth)])
+def provider_usage():
+    try:
+        limit = int(os.getenv("API_FOOTBALL_DAILY_REQUEST_LIMIT", "100"))
+        return DailyRequestBudget(DB_PATH, limit).usage()
+    except (ValueError, RequestBudgetError) as exc:
+        raise HTTPException(status_code=503, detail="Provider request usage is unavailable.") from exc
+
+
 @app.get("/api/cross-provider", dependencies=[Depends(require_dashboard_auth)])
 def cross_provider():
     return build_cross_provider_report(DB_PATH, OPENFOOT_STAGING_PATH)
