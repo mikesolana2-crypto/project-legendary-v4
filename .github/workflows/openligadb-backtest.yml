@@ -1,3 +1,4 @@
+# Re-run the initial historical evaluation after the OpenLigaDB timestamp parser fix.
 name: OpenLigaDB historical backtest
 
 # The main-branch push trigger is intentionally limited to workflow-file changes.
