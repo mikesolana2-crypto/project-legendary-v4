@@ -8,18 +8,34 @@ from __future__ import annotations
 import math
 from collections import Counter
 from datetime import datetime, timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from audit.baseline import probabilities_from_history
 from audit.metrics import brier_score, log_loss, binary_brier
 from engine.poisson import match_probabilities
 
 
-def _aware(value) -> datetime:
+# OpenLigaDB's lastUpdateDateTime is commonly returned without an offset,
+# while matchDateTimeUTC is explicitly UTC. Resolve naive provider update times
+# only when the match supplies a recognized Windows timezone identifier.
+_PROVIDER_TIMEZONES = {
+    "W. Europe Standard Time": "Europe/Berlin",
+    "UTC": "UTC",
+}
+
+
+def _aware(value, provider_timezone: str | None = None) -> datetime:
     if not isinstance(value, str) or not value:
         raise ValueError("timestamp_missing")
     parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
     if parsed.tzinfo is None:
-        raise ValueError("timestamp_timezone_required")
+        zone_name = _PROVIDER_TIMEZONES.get(provider_timezone or "")
+        if zone_name is None:
+            raise ValueError("timestamp_timezone_required")
+        try:
+            parsed = parsed.replace(tzinfo=ZoneInfo(zone_name))
+        except ZoneInfoNotFoundError as exc:
+            raise ValueError("provider_timezone_unavailable") from exc
     return parsed.astimezone(timezone.utc)
 
 
@@ -88,7 +104,7 @@ def _normalize(payload: dict) -> tuple[list[dict], list[dict], list[str]]:
             invalid.append({"index": index, "reason": "invalid_or_missing_final_score"})
             continue
         try:
-            recorded = _aware(row.get("lastUpdateDateTime"))
+            recorded = _aware(row.get("lastUpdateDateTime"), row.get("timeZoneID"))
         except (TypeError, ValueError):
             recorded = None
         matches.append({
