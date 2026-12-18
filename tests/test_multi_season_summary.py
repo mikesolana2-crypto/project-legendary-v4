@@ -42,6 +42,12 @@ def test_multi_season_summary_weights_metrics_by_sample_count():
     assert summary["model_minus_baseline"]["1x2_brier"] == pytest.approx(-0.05)
     assert summary["calibration_summary"]["model"]["over_2_5"]["weighted_absolute_gap"] == pytest.approx(0.175)
     assert summary["calibration_summary"]["model"]["over_2_5"]["sample_count"] == 40
+    comparison = summary["calibration_comparison"]["over_2_5"]
+    assert comparison["model_gap"] == pytest.approx(0.175)
+    assert comparison["baseline_gap"] == pytest.approx(0.0875)
+    assert comparison["model_better_calibrated"] is False
+    assert summary["calibration_warnings"]
+    assert summary["seasons"][0]["calibration_summary"]["model"]["over_2_5"]["weighted_absolute_gap"] == pytest.approx(0.10)
 
 
 def test_multi_season_summary_rejects_duplicate_season_reports():
@@ -64,5 +70,7 @@ def test_multi_season_summary_csv_contains_aggregate_and_season_rows():
                and row["metric"] == "1x2_brier" for row in rows)
     assert any(row["section"] == "calibration" and row["metric"] == "over_2_5"
                and row["sample_count"] == "20" for row in rows)
+    assert any(row["section"] == "calibration_comparison"
+               and row["metric"] == "over_2_5" and row["value"] for row in rows)
     assert any(row["section"] == "season_metric" and row["season"] == "bl1:2023"
                for row in rows)

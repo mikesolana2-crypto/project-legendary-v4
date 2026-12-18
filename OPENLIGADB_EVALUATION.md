@@ -97,6 +97,13 @@ probability with the observed frequency; sparse bins are noisy and must not be
 treated as proof of calibration. These are aggregate diagnostics, not
 individual-match predictions or a substitute for a larger untouched test set.
 
+The multi-season summary compares sample-weighted calibration gaps for the model
+and baseline by market, and repeats the comparison for each season. A positive
+model-minus-baseline gap means the model is less calibrated by this diagnostic;
+these warnings are descriptive and do not imply that post-hoc calibration will
+improve out-of-sample scoring. Inspect each season and validate any calibration
+method using strictly earlier data before applying it to later fixtures.
+
 ## Exporting backtest reports
 
 JSON remains the default output and is written to the terminal. To save a
