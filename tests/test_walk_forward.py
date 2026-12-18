@@ -131,6 +131,19 @@ def test_walk_forward_reports_dataset_coverage_diagnostics():
     assert diagnostics["matches_without_update_timestamp"] == 1
     assert diagnostics["update_timestamp_coverage"] == pytest.approx(0.5)
 
+def test_walk_forward_emits_data_quality_warnings_for_incomplete_snapshot():
+    first = match(1, "2026-08-01T15:00:00Z", None, "H", "X", 2, 0)
+    second = match(2, "2026-08-02T15:00:00Z", "2026-08-02T17:00:00Z", "H", "Y", 1, 1)
+    duplicate = match(2, "2026-08-03T15:00:00Z", "2026-08-03T17:00:00Z", "Y", "H", 0, 1)
+    malformed = {"matchID": 3, "matchIsFinished": True}
+    report = walk_forward_backtest({"data": [first, second, duplicate, malformed]})
+
+    warnings = report["data_quality_warnings"]
+    assert any("malformed record" in warning for warning in warnings)
+    assert any("duplicate match ID" in warning for warning in warnings)
+    assert any("lack lastUpdateDateTime" in warning for warning in warnings)
+    assert report["dataset_diagnostics"]["duplicate_match_ids"] == 1
+
 def test_walk_forward_excludes_target_without_post_kickoff_result_timestamp():
     row = match(1, "2026-08-01T15:00:00Z", None, "H", "A", 2, 0)
     report = walk_forward_backtest({"data": [row]})
