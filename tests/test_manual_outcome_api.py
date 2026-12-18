@@ -47,6 +47,11 @@ def test_manual_outcome_endpoint_records_score_and_source(api):
     )
     assert response.status_code == 200
     assert response.json()["outcome"]["home_goals"] == 2
+    fixture = client.get("/api/dashboard").json()["fixtures"][0]
+    assert fixture["outcome_recorded"] == 1
+    assert fixture["outcome_home_goals"] == 2
+    assert fixture["outcome_away_goals"] == 1
+    assert fixture["outcome_source_name"] == "Official League"
     with sqlite3.connect(path) as db:
         row = db.execute(
             "SELECT home_goals, away_goals, source_name, source_url FROM outcomes"
