@@ -232,3 +232,48 @@ def test_audit_excludes_superseded_forecasts_and_reports_metric_sample_counts(tm
         "btts_brier": 1, "btts_log_loss": 1,
     }
     assert "Fewer than 30" in report["sample_warning"]
+
+
+def test_audit_compares_model_with_same_competition_chronological_baseline(tmp_path):
+    path = str(tmp_path / "baseline.db")
+    initialize(path)
+    probabilities = {
+        "home_win": 0.6, "draw": 0.25, "away_win": 0.15,
+        "over_2_5": 0.55, "btts_yes": 0.5,
+    }
+    payload = "{}"
+    digest = hashlib.sha256(payload.encode()).hexdigest()
+    with sqlite3.connect(path) as db:
+        db.execute("""INSERT INTO fixtures VALUES
+            ('prior','League','Prior Home','Prior Away','2099-01-01T00:00:00Z','Official',
+             'https://official.example/prior','2099-01-01T00:00:00Z','verified')""")
+        db.execute("""INSERT INTO outcomes VALUES
+            ('prior','2099-01-01T03:00:00Z',3,0,'Official','https://official.example/prior-result')""")
+        db.execute("""INSERT INTO fixtures VALUES
+            ('target','League','Home','Away','2099-01-02T00:00:00Z','Official',
+             'https://official.example/target','2099-01-01T00:00:00Z','verified')""")
+        db.execute("""INSERT INTO data_snapshots VALUES
+            ('target-s','target','2099-01-01T01:00:00Z','Official',
+             'https://official.example/snapshot',?,?)""", (payload, digest))
+        db.execute("""INSERT INTO predictions VALUES
+            ('target-p','target','target-s','2099-01-01T02:00:00Z','test',
+             1.2,0.8,?,'active')""", (json.dumps(probabilities),))
+        db.execute("""INSERT INTO outcomes VALUES
+            ('target','2099-01-03T00:00:00Z',2,1,'Official','https://official.example/result')""")
+        # This later result must not leak into the target's historical baseline.
+        db.execute("""INSERT INTO fixtures VALUES
+            ('future','League','Future Home','Future Away','2099-01-04T00:00:00Z','Official',
+             'https://official.example/future','2099-01-03T00:00:00Z','verified')""")
+        db.execute("""INSERT INTO outcomes VALUES
+            ('future','2099-01-05T00:00:00Z',0,5,'Official','https://official.example/future-result')""")
+
+    report = build_report(path)
+
+    assert report["eligible_forecasts"] == 1
+    assert report["baseline_history_matches"] == {"min": 1, "max": 1, "mean": 1.0}
+    assert report["baseline_metrics"]["1x2_brier"] is not None
+    assert report["baseline_metrics"]["over_2_5_log_loss"] is not None
+    assert report["model_minus_baseline"]["1x2_brier"] == pytest.approx(
+        report["metrics"]["1x2_brier"] - report["baseline_metrics"]["1x2_brier"]
+    )
+    assert "only verified matches" in report["baseline_method"]
