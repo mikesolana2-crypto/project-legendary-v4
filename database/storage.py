@@ -31,8 +31,15 @@ def dashboard_data(database_path: str = "legendary.sqlite3") -> dict:
                    v.source_url AS verification_source_url,
                    v.verified_at_utc AS verification_verified_at_utc,
                    v.method AS verification_method,
-                   v.notes AS verification_notes
+                   v.notes AS verification_notes,
+                   CASE WHEN o.fixture_id IS NULL THEN 0 ELSE 1 END AS outcome_recorded,
+                   o.home_goals AS outcome_home_goals,
+                   o.away_goals AS outcome_away_goals,
+                   o.recorded_at_utc AS outcome_recorded_at_utc,
+                   o.source_name AS outcome_source_name,
+                   o.source_url AS outcome_source_url
             FROM fixtures f
+            LEFT JOIN outcomes o ON o.fixture_id = f.id
             LEFT JOIN fixture_verifications v
               ON v.verification_id = (
                   SELECT verification_id FROM fixture_verifications
