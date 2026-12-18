@@ -21,6 +21,10 @@ The Blueprint defines one Docker web service in Frankfurt:
 
 The current Render pricing page lists the smallest paid web compute at approximately **$7/month** and persistent SSD storage at **$0.25/GB/month**. For this configuration, budget approximately **$7.25/month**, before taxes or any other usage. Confirm the live estimate in Render's Blueprint plan before approving. No service has been created or billed.
 
+## API request budget
+
+`API_FOOTBALL_DAILY_REQUEST_LIMIT` defaults to 100 and may be lowered to preserve headroom. The request counter and global 10-requests/minute pacing state are stored in the same persistent SQLite database at `/data/legendary.sqlite3`. Keep the persistent disk attached across restarts and redeploys; losing the database also loses the local usage history.
+
 ## Required secrets
 
 During the first Blueprint sync, Render will ask for:
