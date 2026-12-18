@@ -25,7 +25,7 @@ button{cursor:pointer;border:1px solid #7655ad;background:linear-gradient(135deg
 .panel{background:#13101b;border:1px solid #30263d;border-radius:17px;padding:17px;min-width:0}.queuehead{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}.count{font-size:11px;color:#bda6e3;background:#241a33;border:1px solid #4a3860;padding:5px 9px;border-radius:99px}
 .fixturelist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.fixture{border:1px solid #30283b;background:#171320;border-radius:14px;padding:14px;min-width:0}.fixturetop{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:11px}.league{font-size:10px;color:#aa98c4;font-weight:750;letter-spacing:.06em;text-transform:uppercase;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tag{font-size:9px;border:1px solid #57466c;color:#c5b1e2;border-radius:99px;padding:4px 7px;white-space:nowrap}.teams{font-weight:780;font-size:15px;line-height:1.35;overflow-wrap:anywhere}.meta{color:#8f859d;font-size:11px;margin-top:7px;line-height:1.5}.verifyform{border-top:1px solid #30283b;margin-top:12px;padding-top:12px;display:grid;gap:8px}.verifyform label{font-size:10px;color:#a99db8}.verifyform input{display:block;width:100%;margin-top:5px;background:#0e0b14;border:1px solid #3b304a;border-radius:9px;padding:9px;color:#eee7fa;font:inherit;font-size:12px}.verifyform button{justify-self:start;padding:9px 11px}
 .empty{padding:24px;text-align:center;color:#91869e;font-size:12px;border:1px dashed #3b304a;border-radius:12px;grid-column:1/-1}.lowergrid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.prediction{padding:12px 0;border-bottom:1px solid #2b2435}.prediction:last-child{border:0}.prediction pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#c3b3dc;font-size:10px;line-height:1.5}.auditmetric{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #2b2435;font-size:12px}.auditmetric strong{color:#d9c7f5}.calibration{font-size:11px;color:#a99db8;line-height:1.7;margin-top:12px}
-#error{color:#ffaaaa;font-size:12px;min-height:18px}.muted{color:#91869e;font-size:12px}.footer{color:#756b80;text-align:center;font-size:10px;margin-top:28px;letter-spacing:.06em}
+.probability-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:13px 0 4px}.probability-group{min-width:0;border:1px solid #30283b;background:#171320;border-radius:12px;padding:11px}.probability-title{font-size:10px;color:#bda6e3;font-weight:800;letter-spacing:.1em;text-transform:uppercase;margin-bottom:12px}.probability-row{margin:10px 0}.probability-head{display:flex;justify-content:space-between;gap:8px;font-size:11px;color:#bdb2ca}.probability-head strong{color:#f1eaff;font-variant-numeric:tabular-nums}.probability-track{height:5px;background:#30263d;border-radius:99px;overflow:hidden;margin-top:6px}.probability-track span{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#7955b8,#c4a3ff)}.probability-caption{font-size:10px;color:#81768e;margin-top:8px}@media(max-width:760px){.probability-grid{grid-template-columns:1fr}}#error{color:#ffaaaa;font-size:12px;min-height:18px}.muted{color:#91869e;font-size:12px}.footer{color:#756b80;text-align:center;font-size:10px;margin-top:28px;letter-spacing:.06em}
 @media(max-width:900px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
  @media(max-width:760px){.shell{padding:18px 14px 40px}.hero{padding:36px 0 20px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.fixturelist{grid-template-columns:1fr}.lowergrid{grid-template-columns:1fr}}
 @media(min-width:1100px){.hero{padding-top:58px}}
@@ -133,6 +133,24 @@ function forecastProvenanceMarkup(prediction){
   +' · '+link+'</div>';
 }
 
+function probabilityMarkup(prediction){
+ const p=prediction.probabilities||{};
+ const groups=[
+  {title:"Match result",items:[["Home win","home_win"],["Draw","draw"],["Away win","away_win"]]},
+  {title:"Total goals",items:[["Over 2.5","over_2_5"],["Under 2.5","under_2_5"]]},
+  {title:"Both teams score",items:[["Yes","btts_yes"],["No","btts_no"]]}
+ ];
+ const body=groups.map(group=>{
+  const rows=group.items.map(([label,key])=>{
+   const raw=p[key],value=raw===null||raw===undefined?NaN:Number(raw);
+   if(!Number.isFinite(value))return '<div class="probability-row"><div class="probability-head"><span>'+esc(label)+'</span><strong>—</strong></div></div>';
+   const pct=Math.max(0,Math.min(1,value))*100;
+   return '<div class="probability-row"><div class="probability-head"><span>'+esc(label)+'</span><strong>'+pct.toFixed(1)+'%</strong></div><div class="probability-track" aria-hidden="true"><span style="width:'+pct.toFixed(1)+'%"></span></div></div>';
+  }).join("");
+  return '<div class="probability-group"><div class="probability-title">'+esc(group.title)+'</div>'+rows+'</div>';
+ }).join("");
+ return '<div class="probability-grid">'+body+'</div><div class="probability-caption">Model probabilities · independent Poisson · estimates, not guarantees</div>';
+}
 function recentFormMarkup(prediction){
  const form=prediction.recent_form;
  if(!form||!form.home||!form.away)return "";
@@ -170,7 +188,7 @@ async function load(){
   select.innerHTML='<option value="">All competitions</option>'+leagues.map(x=>'<option value="'+esc(x)+'">'+esc(x)+'</option>').join("");
   if(leagues.includes(current))select.value=current;
   renderFixtures();
-  document.getElementById("predictions").innerHTML=d.predictions.length?d.predictions.map(p=>'<div class="prediction"><div class="teams">'+esc(p.home_team)+' vs '+esc(p.away_team)+'</div><div class="meta">Model '+esc(p.model_version)+' · '+esc(p.created_at_utc)+'</div>'+forecastProvenanceMarkup(p)+recentFormMarkup(p)+'<pre>'+esc(JSON.stringify(p.probabilities,null,2))+'</pre></div>').join(""):'<div class="muted">No forecasts recorded. Forecasts appear only after fixture verification.</div>';
+  document.getElementById("predictions").innerHTML=d.predictions.length?d.predictions.map(p=>'<div class="prediction"><div class="teams">'+esc(p.home_team)+' vs '+esc(p.away_team)+'</div><div class="meta">Model '+esc(p.model_version)+' · '+esc(p.created_at_utc)+'</div>'+forecastProvenanceMarkup(p)+probabilityMarkup(p)+recentFormMarkup(p)+'</div>').join(""):'<div class="muted">No forecasts recorded. Forecasts appear only after fixture verification.</div>';
   renderAudit(a);status.textContent="LIVE DATA · UPDATED";
  }catch(e){status.textContent="OFFLINE";error.textContent=e.message;}
 }
