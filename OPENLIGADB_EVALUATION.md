@@ -37,6 +37,13 @@ The validator counts a final score only when exactly one
 half-time result for a final score, infer missing scores, or repair duplicate
 IDs. A valid response must still be checked for league coverage and completeness.
 
+OpenLigaDB sometimes omits `timeZoneID` while returning a timezone-less
+`lastUpdateDateTime`. In that case, the evaluator may use a timezone only when
+the same home team in the same competition and season has exactly one recognized
+provider timezone on another fixture. The inferred count is reported explicitly.
+If no unique same-team timezone exists, the timestamp remains unusable; the
+evaluator does not guess from the league name or the machine's local timezone.
+
 ## Licensing
 
 OpenLigaDB data is licensed under ODbL 1.0. Public use requires attribution,
