@@ -34,7 +34,8 @@ jobs:
     env:
       PYTHONPATH: .
       LEAGUE: ${{ inputs.league || 'bl1' }}
-      SEASONS: ${{ inputs.seasons || '2022,2023,2024' }}
+      # The post-merge push run is a held-out 2025/26 season; manual runs retain the three-season default.
+      SEASONS: ${{ inputs.seasons || (github.event_name == 'push' && '2025' || '2022,2023,2024') }}
     steps:
       - name: Check out source
         uses: actions/checkout@v4
