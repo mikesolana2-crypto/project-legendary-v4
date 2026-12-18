@@ -66,6 +66,21 @@ The staging database is separate from `legendary.sqlite3`; it does not import
 fixtures or scores into the core database. The command is manual, not scheduled.
 Run it sparingly, keep the local cache, and do not automate frequent polling.
 
+After staging a full season, run the expanding-window historical replay:
+
+```bash
+python -m audit.openligadb_backtest bl1 2026 --database openligadb-staging.sqlite3
+```
+
+The backtest uses only same-competition matches with both kickoff and
+`lastUpdateDateTime` strictly before each target kickoff. It estimates venue-
+specific team goal rates with shrinkage and compares them against a historical
+frequency baseline. Matches lacking sufficient earlier home/away team history
+are excluded. The report includes exclusion counts and sample warnings. Because
+OpenLigaDB has no immutable historical snapshots, this remains a research
+diagnostic, not proof of the information available to a historical bettor or
+of live predictive performance.
+
 This is an optional data-source evaluation. It is not enabled in the production
 forecast pipeline and does not replace the existing fixture-verification
 process.
