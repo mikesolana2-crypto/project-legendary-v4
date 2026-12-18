@@ -1,0 +1,69 @@
+# OpenLigaDB adapter evaluation (research-only)
+
+Project Legendary includes a read-only adapter for OpenLigaDB. It requires no API
+key and the API is currently free to access without registration. Access terms
+may change, so re-check the provider terms before any production use.
+
+Official references:
+
+- API samples and endpoint patterns: https://github.com/OpenLigaDB/OpenLigaDB-Samples
+- API terms: https://www.openligadb.de/en/terms-of-use
+- Data license: https://www.openligadb.de/en/license
+
+## Scope and safeguards
+
+The adapter supports season-wide and matchday retrieval through
+`getmatchdata/{leagueShortcut}/{season}[/{groupOrderId}]`, and a lightweight
+`getlastchangedate` request for cache invalidation. It sets a descriptive
+User-Agent and validates path parameters. It does not automatically poll,
+retry, import fixtures into the core database, verify fixtures, or create
+forecasts.
+
+OpenLigaDB asks clients to use the last-change endpoint to avoid unnecessary
+full downloads, cache responses, make only a few requests per day outside live
+matches, and back off after 429/5xx responses. Do not call the API from each
+dashboard visitor's browser.
+
+## Data quality limitations
+
+OpenLigaDB data is entered and maintained by community users, without editorial
+review or a guarantee of accuracy, completeness, or timeliness. Coverage varies
+by league and season. The provider has no public immutable historical snapshots
+or change history. It is therefore a supplementary source, not independent
+proof that a fixture or score is correct.
+
+The validator counts a final score only when exactly one
+`matchResults` entry has `resultTypeID == 2`. It does not mistake a
+half-time result for a final score, infer missing scores, or repair duplicate
+IDs. A valid response must still be checked for league coverage and completeness.
+
+## Licensing
+
+OpenLigaDB data is licensed under ODbL 1.0. Public use requires attribution,
+for example:
+
+> Data from OpenLigaDB (www.openligadb.de), licensed under ODbL 1.0
+
+If a modified database is publicly redistributed, the database must also be
+made available under ODbL 1.0. The provider says internally stored data and
+models/forecasts calculated from it are not themselves a redistributed
+database. Team crests, logos, and externally hosted images are not covered by
+the data license and are not used by this adapter.
+
+## Local example
+
+```python
+from providers.openligadb import OpenLigaDBClient, validate_matches
+
+client = OpenLigaDBClient()
+changed = client.last_changed("bl1", 2026)
+print(changed)
+
+# Fetch only after the cached last-change value differs.
+payload = client.matches("bl1", 2026)
+print(validate_matches(payload))
+```
+
+This is an optional data-source evaluation. It is not enabled in the production
+forecast pipeline and does not replace the existing fixture-verification
+process.

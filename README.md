@@ -56,6 +56,16 @@ python -m providers.verify_fixture apifootball-123 "Official league site" https:
 
 Only independently verified fixtures appear on the dashboard or qualify for forecasts. Fixture sync collects schedules and IDs; the separate team-statistics adapter retrieves venue-specific goals-for/goals-against averages. Competition coverage is not guaranteed.
 
+## Optional OpenLigaDB source (research only)
+
+OpenLigaDB currently offers a free, no-registration API and ODbL 1.0 data, but
+coverage is selective and community-maintained. Its data is not editorially
+reviewed and it has no immutable history. The new adapter is read-only: it
+validates final scores, records source/license provenance, and does not verify
+fixtures, write to the core database, or create forecasts. Follow the provider's
+cache and low-frequency request guidance. See [the OpenLigaDB evaluation](OPENLIGADB_EVALUATION.md)
+before using it. Public attribution and ODbL share-alike obligations apply.
+
 ## Forecast pipeline
 
 The baseline includes an automated goal-rate estimate from API-Football team statistics. It uses home/away goals-for and goals-against averages, then shrinks small samples toward a documented 1.35 goals-per-team prior. This is a goal-based proxy, **not provider xG**. It requires competition coverage and enough home/away matches. A same-day fixture uses yesterday as the statistics cutoff to avoid same-day leakage.
