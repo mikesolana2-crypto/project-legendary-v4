@@ -21,7 +21,8 @@ def backtest_csv(report: dict) -> str:
     for key in (
         "evaluation_type", "input_finished_matches", "eligible_forecasts",
         "excluded_insufficient_team_history", "excluded_invalid_outcome_timestamp",
-        "history_rows_without_update_timestamp",
+        "history_rows_without_update_timestamp", "model_method", "baseline_method",
+        "warning", "sample_warning",
     ):
         writer.writerow({"section": "summary", "metric": key, "value": report.get(key)})
 
