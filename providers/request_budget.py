@@ -66,7 +66,13 @@ class DailyRequestBudget:
                         "SELECT last_request_at_utc FROM api_request_rate_state WHERE id=1"
                     ).fetchone()
                     if last and last[0]:
-                        previous = datetime.fromisoformat(last[0].replace("Z", "+00:00"))
+                        try:
+                            previous = datetime.fromisoformat(last[0].replace("Z", "+00:00"))
+                        except (TypeError, ValueError) as exc:
+                            db.rollback()
+                            raise RequestBudgetError(
+                                "Invalid stored API request timestamp; refusing request."
+                            ) from exc
                         if previous.tzinfo is None or previous.utcoffset() is None:
                             db.rollback()
                             raise RequestBudgetError("Invalid stored API request timestamp; refusing request.")
