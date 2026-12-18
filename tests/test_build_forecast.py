@@ -30,27 +30,27 @@ def test_forecast_snapshot_records_both_team_statistics_requests_and_local_form(
         # Previously recorded results from the same provider league/season.
         db.execute(
             """INSERT INTO fixtures VALUES
-               ('old-home','Test League','Home FC','Other FC','2098-12-10T12:00:00Z',
-                'Official','https://official.example/old-home','2098-12-10T13:00:00Z','verified')"""
+               ('old-home','Test League','Home FC','Other FC','2026-12-10T12:00:00Z',
+                'Official','https://official.example/old-home','2026-12-10T13:00:00Z','verified')"""
         )
         db.execute(
             "INSERT INTO provider_fixture_metadata VALUES ('old-home', 39, 2026, 101, 303)"
         )
         db.execute(
             "INSERT INTO outcomes VALUES (?,?,?,?,?,?)",
-            ("old-home", "2098-12-10T14:00:00Z", 2, 0, "Official", "https://official.example/old-home-result"),
+            ("old-home", "2026-12-10T14:00:00Z", 2, 0, "Official", "https://official.example/old-home-result"),
         )
         db.execute(
             """INSERT INTO fixtures VALUES
-               ('old-away','Test League','Other FC','Away FC','2098-12-11T12:00:00Z',
-                'Official','https://official.example/old-away','2098-12-11T13:00:00Z','verified')"""
+               ('old-away','Test League','Other FC','Away FC','2026-12-11T12:00:00Z',
+                'Official','https://official.example/old-away','2026-12-11T13:00:00Z','verified')"""
         )
         db.execute(
             "INSERT INTO provider_fixture_metadata VALUES ('old-away', 39, 2026, 404, 202)"
         )
         db.execute(
             "INSERT INTO outcomes VALUES (?,?,?,?,?,?)",
-            ("old-away", "2098-12-11T14:00:00Z", 0, 1, "Official", "https://official.example/old-away-result"),
+            ("old-away", "2026-12-11T14:00:00Z", 0, 1, "Official", "https://official.example/old-away-result"),
         )
 
     class FakeClient:
