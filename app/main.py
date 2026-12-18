@@ -171,14 +171,21 @@ def create_manual_fixture_endpoint(request: ManualFixtureRequest):
     retrieved = now.isoformat().replace("+00:00", "Z")
     try:
         with sqlite3.connect(DB_PATH) as db:
-            duplicate = db.execute(
-                """SELECT id FROM fixtures
-                   WHERE competition=? AND home_team=? AND away_team=? AND kickoff_utc=? LIMIT 1""",
+            candidates = db.execute(
+                """SELECT id, kickoff_utc FROM fixtures
+                   WHERE competition=? AND home_team=? AND away_team=?""",
                 (request.competition.strip(), request.home_team.strip(),
-                 request.away_team.strip(), kickoff_text),
-            ).fetchone()
-            if duplicate:
-                raise HTTPException(status_code=409, detail="This fixture is already recorded.")
+                 request.away_team.strip()),
+            ).fetchall()
+            for existing_id, existing_kickoff in candidates:
+                try:
+                    existing_time = datetime.fromisoformat(
+                        existing_kickoff.replace("Z", "+00:00")
+                    )
+                except (AttributeError, TypeError, ValueError):
+                    continue
+                if existing_time.tzinfo is not None and existing_time.astimezone(timezone.utc) == kickoff:
+                    raise HTTPException(status_code=409, detail="This fixture is already recorded.")
             db.execute(
                 """INSERT INTO fixtures
                    (id, competition, home_team, away_team, kickoff_utc,
