@@ -36,7 +36,7 @@ class FakeClient:
                 "name": "OpenLigaDB",
                 "url": f"https://api.openligadb.de/getmatchdata/{league}/{season}",
                 "license": "ODbL-1.0",
-                "retrieved_at_utc": "2026-12-18T12:01:00Z",
+                "retrieved_at_utc": f"2026-12-18T12:01:{self.matches_calls:02d}Z",
             },
         }
 
