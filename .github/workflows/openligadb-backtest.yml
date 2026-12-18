@@ -34,7 +34,7 @@ jobs:
     env:
       PYTHONPATH: .
       LEAGUE: ${{ inputs.league || 'bl1' }}
-      SEASONS: ${{ inputs.seasons || '2024' }}
+      SEASONS: ${{ inputs.seasons || '2022,2023,2024' }}
     steps:
       - name: Check out source
         uses: actions/checkout@v4
