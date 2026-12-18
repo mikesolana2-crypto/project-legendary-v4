@@ -29,7 +29,8 @@ def _aware(value, provider_timezone: str | None = None) -> datetime:
         raise ValueError("timestamp_missing")
     parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
     if parsed.tzinfo is None:
-        zone_name = _PROVIDER_TIMEZONES.get(provider_timezone or "")
+        zone_key = provider_timezone if isinstance(provider_timezone, str) else ""
+        zone_name = _PROVIDER_TIMEZONES.get(zone_key)
         if zone_name is None:
             raise ValueError("timestamp_timezone_required")
         try:
@@ -85,6 +86,7 @@ def _normalize(payload: dict) -> tuple[list[dict], list[dict], list[str]]:
         candidate_timezone = candidate.get("timeZoneID")
         if (candidate_name and isinstance(candidate_league, str)
                 and candidate_season is not None
+                and isinstance(candidate_timezone, str)
                 and candidate_timezone in _PROVIDER_TIMEZONES):
             home_timezone_candidates[
                 (f"{candidate_league}:{candidate_season}", candidate_name)
