@@ -47,6 +47,23 @@ def _calibration_bins(pairs: list[tuple[float, bool]], count: int = 10) -> list[
     ]
 
 
+def _weighted_calibration_gap(bins: list[dict]) -> float | None:
+    weighted_gap = 0.0
+    sample_count = 0
+    for item in bins:
+        count = item.get("count", 0)
+        predicted = item.get("mean_predicted")
+        observed = item.get("observed_frequency")
+        if (type(count) is not int or count < 0
+                or not isinstance(predicted, (int, float)) or isinstance(predicted, bool)
+                or not isinstance(observed, (int, float)) or isinstance(observed, bool)
+                or not math.isfinite(predicted) or not math.isfinite(observed)):
+            continue
+        weighted_gap += abs(float(predicted) - float(observed)) * count
+        sample_count += count
+    return weighted_gap / sample_count if sample_count else None
+
+
 def build_report(database_path: str = "legendary.sqlite3") -> dict:
     database_uri = Path(database_path).resolve().as_uri() + "?mode=ro"
     with sqlite3.connect(database_uri, uri=True) as db:
@@ -156,6 +173,8 @@ def build_report(database_path: str = "legendary.sqlite3") -> dict:
             "model_minus_baseline": None,
             "baseline_history_matches": {"min": 0, "max": 0, "mean": 0.0},
             "calibration": None,
+            "baseline_calibration": {},
+            "calibration_comparison": {},
             "segments": {"competition": {}, "model_version": {}},
         }
 
@@ -167,6 +186,7 @@ def build_report(database_path: str = "legendary.sqlite3") -> dict:
     baseline_values = {key: [] for key in metric_values}
     baseline_history_counts = []
     calibration_pairs: dict[str, list[tuple[float, bool]]] = defaultdict(list)
+    baseline_calibration_pairs: dict[str, list[tuple[float, bool]]] = defaultdict(list)
     segment_values: dict[str, dict[str, list[float]]] = {
         "competition": defaultdict(lambda: defaultdict(list)),
         "model_version": defaultdict(lambda: defaultdict(list)),
@@ -201,6 +221,9 @@ def build_report(database_path: str = "legendary.sqlite3") -> dict:
             segment_values["model_version"][model_version]["1x2_brier"].append(brier)
             for index, key in enumerate(("home_win", "draw", "away_win")):
                 calibration_pairs[f"1x2_{key}"].append((vector[index], outcome == index))
+                baseline_calibration_pairs[f"1x2_{key}"].append(
+                    (baseline_vector[index], outcome == index)
+                )
         else:
             invalid_probability_values += 1
 
@@ -220,6 +243,7 @@ def build_report(database_path: str = "legendary.sqlite3") -> dict:
                 -math.log(baseline_over if actual_over else 1 - baseline_over)
             )
             calibration_pairs["over_2_5"].append((over_probability, actual_over))
+            baseline_calibration_pairs["over_2_5"].append((baseline_over, actual_over))
         else:
             invalid_probability_values += 1
 
@@ -239,6 +263,7 @@ def build_report(database_path: str = "legendary.sqlite3") -> dict:
                 -math.log(baseline_btts if actual_btts else 1 - baseline_btts)
             )
             calibration_pairs["btts_yes"].append((btts_probability, actual_btts))
+            baseline_calibration_pairs["btts_yes"].append((baseline_btts, actual_btts))
         else:
             invalid_probability_values += 1
 
@@ -266,6 +291,29 @@ def build_report(database_path: str = "legendary.sqlite3") -> dict:
             if values["1x2_brier"]
         }
 
+    model_calibration = {
+        key: _calibration_bins(values) for key, values in calibration_pairs.items()
+    }
+    baseline_calibration = {
+        key: _calibration_bins(values) for key, values in baseline_calibration_pairs.items()
+    }
+    calibration_comparison = {}
+    for market in sorted(set(model_calibration) | set(baseline_calibration)):
+        model_gap = _weighted_calibration_gap(model_calibration.get(market, []))
+        baseline_gap = _weighted_calibration_gap(baseline_calibration.get(market, []))
+        calibration_comparison[market] = {
+            "model_gap": model_gap,
+            "baseline_gap": baseline_gap,
+            "model_minus_baseline_gap": (
+                model_gap - baseline_gap
+                if model_gap is not None and baseline_gap is not None else None
+            ),
+            "model_better_calibrated": (
+                model_gap < baseline_gap
+                if model_gap is not None and baseline_gap is not None else None
+            ),
+        }
+
     return {
         "eligible_forecasts": len(eligible),
         "scored_forecasts_1x2": scored_1x2,
@@ -289,7 +337,9 @@ def build_report(database_path: str = "legendary.sqlite3") -> dict:
                      if baseline_history_counts else 0.0),
         },
         "baseline_method": "Competition-only Laplace-smoothed historical frequencies, using only verified matches whose kickoff and result-recorded timestamps are both earlier than the forecast kickoff. No prior history uses neutral priors.",
-        "calibration": {key: _calibration_bins(values) for key, values in calibration_pairs.items()},
+        "calibration": model_calibration,
+        "baseline_calibration": baseline_calibration,
+        "calibration_comparison": calibration_comparison,
         "segments": segments,
         "interpretation": "Lower Brier score and log loss are better. Calibration bins compare mean predicted probability with observed frequency. Samples below 30 forecasts are especially noisy and should be treated as preliminary; even larger samples do not establish betting value.",
         "sample_warning": ("Fewer than 30 scored forecasts: treat all metrics as preliminary, not evidence of predictive skill." if scored_1x2 < 30 else "Metrics are descriptive; assess them on a larger, chronologically separated sample before drawing conclusions."),
