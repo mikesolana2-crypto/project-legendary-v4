@@ -1,7 +1,7 @@
 # Multi-season historical evaluation for Project Legendary.
 name: OpenLigaDB historical backtest
 
-# Keep the push trigger narrow: this runs once when this workflow is intentionally revised.
+# Keep the push trigger narrow: intentional workflow revisions rerun the held-out season after evaluator fixes.
 on:
   push:
     branches: [main]

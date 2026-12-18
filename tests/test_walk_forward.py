@@ -37,6 +37,38 @@ def test_walk_forward_parses_naive_openligadb_update_timestamps():
     assert report["eligible_forecasts"] == 1
 
 
+
+
+def test_missing_timezone_is_inferred_only_from_same_team_same_season_home_fixtures():
+    known = match(1, "2026-08-01T15:00:00Z", "2026-08-01T20:00:00", "H", "X", 2, 0)
+    missing = match(2, "2026-08-02T15:00:00Z", "2026-08-02T20:00:00", "H", "Y", 1, 0)
+    missing["timeZoneID"] = None
+
+    report = walk_forward_backtest({"data": [known, missing]})
+    diagnostics = report["dataset_diagnostics"]
+
+    assert diagnostics["matches_without_update_timestamp"] == 0
+    assert diagnostics["inferred_update_timezone_matches"] == 1
+    assert diagnostics["update_timestamp_coverage"] == 1.0
+    assert report["excluded_invalid_outcome_timestamp"] == 0
+    assert any("unique timeZoneID" in warning for warning in report["data_quality_warnings"])
+
+
+def test_missing_timezone_is_not_inferred_when_home_team_zones_conflict():
+    first = match(1, "2026-08-01T15:00:00Z", "2026-08-01T20:00:00", "H", "X", 2, 0)
+    second = match(2, "2026-08-02T15:00:00Z", "2026-08-02T20:00:00Z", "H", "Z", 1, 0)
+    second["timeZoneID"] = "UTC"
+    target = match(3, "2026-08-03T15:00:00Z", "2026-08-03T20:00:00", "H", "Y", 1, 0)
+    target["timeZoneID"] = None
+
+    report = walk_forward_backtest({"data": [first, second, target]})
+    diagnostics = report["dataset_diagnostics"]
+
+    assert diagnostics["matches_without_update_timestamp"] == 1
+    assert diagnostics["inferred_update_timezone_matches"] == 0
+    assert diagnostics["update_timestamp_coverage"] == pytest.approx(2 / 3)
+
+
 def test_walk_forward_uses_only_results_updated_before_target_kickoff():
     target = "2026-08-04T15:00:00Z"
     payload = {"data": [
