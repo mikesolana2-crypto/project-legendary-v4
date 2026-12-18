@@ -28,17 +28,13 @@ def test_walk_forward_uses_only_results_updated_before_target_kickoff():
         match(2, "2026-08-02T15:00:00Z", "2026-08-02T17:00:00Z", "H", "Y", 1, 1),
         match(3, "2026-08-01T16:00:00Z", "2026-08-01T18:00:00Z", "Z", "A", 0, 1),
         match(4, "2026-08-03T15:00:00Z", "2026-08-03T17:00:00Z", "W", "A", 2, 2),
-        # Played before target but result last updated after target kickoff: exclude.
         match(5, "2026-08-03T10:00:00Z", "2026-08-04T16:00:00Z", "H", "A", 0, 5),
-        # Same kickoff is not prior history.
         match(6, target, "2026-08-04T20:00:00Z", "M", "N", 0, 4),
         match(7, target, "2026-08-04T18:00:00Z", "H", "A", 1, 0),
     ]}
 
     report = walk_forward_backtest(payload)
 
-    # The late-updated match is still a valid target outcome itself, but
-    # it must not be used as history for the later same-kickoff target.
     assert report["eligible_forecasts"] == 2
     assert report["prior_history_matches"] == {"min": 3, "max": 4, "mean": 3.5}
     assert report["metrics"]["1x2_brier"] is not None
@@ -131,6 +127,7 @@ def test_walk_forward_reports_dataset_coverage_diagnostics():
     assert diagnostics["matches_without_update_timestamp"] == 1
     assert diagnostics["update_timestamp_coverage"] == pytest.approx(0.5)
 
+
 def test_walk_forward_emits_data_quality_warnings_for_incomplete_snapshot():
     first = match(1, "2026-08-01T15:00:00Z", None, "H", "X", 2, 0)
     second = match(2, "2026-08-02T15:00:00Z", "2026-08-02T17:00:00Z", "H", "Y", 1, 1)
@@ -144,13 +141,13 @@ def test_walk_forward_emits_data_quality_warnings_for_incomplete_snapshot():
     assert any("lack lastUpdateDateTime" in warning for warning in warnings)
     assert report["dataset_diagnostics"]["duplicate_match_ids"] == 1
 
+
 def test_walk_forward_excludes_target_without_post_kickoff_result_timestamp():
     row = match(1, "2026-08-01T15:00:00Z", None, "H", "A", 2, 0)
     report = walk_forward_backtest({"data": [row]})
     assert report["eligible_forecasts"] == 0
     assert report["excluded_invalid_outcome_timestamp"] == 1
     assert report["history_rows_without_update_timestamp"] == 1
-
 
 
 def test_walk_forward_includes_calibration_bins_for_model_and_baseline():
@@ -191,7 +188,6 @@ def test_calibration_bins_include_probability_one_in_last_bin():
     assert bins[-1]["count"] == 1
 
 
-
 def test_backtest_csv_export_contains_summary_metrics_and_calibration():
     import csv
     import io
@@ -209,6 +205,10 @@ def test_backtest_csv_export_contains_summary_metrics_and_calibration():
         "baseline_method": "Historical frequency",
         "warning": "Research only",
         "sample_warning": "Small sample",
+        "data_quality_warnings": ["incomplete source"],
+        "dataset_diagnostics": {"raw_records": 12, "update_timestamp_coverage": 1.0},
+        "metric_sample_counts": {"1x2_brier": 8},
+        "prior_history_matches": {"min": 3, "max": 9, "mean": 5.5},
         "metrics": {"1x2_brier": 0.61},
         "baseline_metrics": {"1x2_brier": 0.64},
         "model_minus_baseline": {"1x2_brier": -0.03},
@@ -226,8 +226,13 @@ def test_backtest_csv_export_contains_summary_metrics_and_calibration():
     rows = list(csv.DictReader(io.StringIO(backtest_csv(report))))
 
     assert rows[0]["section"] == "summary"
-    assert any(row["metric"] == "warning" and row["value"] == "Research only"
-               for row in rows)
+    for metric, expected in (
+        ("warning", "Research only"),
+        ("dataset_diagnostics", '{"raw_records":12,"update_timestamp_coverage":1.0}'),
+        ("metric_sample_counts", '{"1x2_brier":8}'),
+        ("prior_history_matches", '{"max":9,"mean":5.5,"min":3}'),
+    ):
+        assert any(row["metric"] == metric and row["value"] == expected for row in rows)
     assert any(row["section"] == "metric" and row["source"] == "model"
                and row["metric"] == "1x2_brier" and row["value"] == "0.61"
                for row in rows)
@@ -251,6 +256,6 @@ def test_backtest_csv_export_handles_empty_report():
         "calibration_bins": None,
     }))))
 
-    assert len(rows) == 11
+    assert len(rows) == 14
     eligible = next(row for row in rows if row["metric"] == "eligible_forecasts")
     assert eligible["value"] == "0"
