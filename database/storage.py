@@ -51,7 +51,11 @@ def dashboard_data(database_path: str = "legendary.sqlite3") -> dict:
         """)]
         predictions = [dict(row) for row in db.execute("""
             SELECT p.id, p.fixture_id, p.created_at_utc, p.model_version,
-                   p.probabilities_json, f.home_team, f.away_team, f.kickoff_utc,
+                   p.probabilities_json, p.home_lambda, p.away_lambda,
+                   f.home_team, f.away_team, f.kickoff_utc,
+                   ds.source_name AS snapshot_source_name,
+                   ds.source_url AS snapshot_source_url,
+                   ds.captured_at_utc AS snapshot_captured_at_utc,
                    ds.payload_json AS snapshot_payload_json
             FROM predictions p JOIN fixtures f ON f.id = p.fixture_id
             LEFT JOIN data_snapshots ds ON ds.id = p.snapshot_id
