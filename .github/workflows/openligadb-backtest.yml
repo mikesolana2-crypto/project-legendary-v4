@@ -58,7 +58,7 @@ jobs:
           seasons = [value.strip() for value in os.environ["SEASONS"].split(",")]
           if not 1 <= len(seasons) <= 5:
               raise SystemExit("Provide between one and five seasons")
-          if any(not re.fullmatch(r"\\d{4}", value) for value in seasons):
+          if any(not re.fullmatch(r"\d{4}", value) for value in seasons):
               raise SystemExit("Each season must be a four-digit starting year")
           if len(set(seasons)) != len(seasons):
               raise SystemExit("Duplicate seasons are not allowed")
@@ -71,7 +71,7 @@ jobs:
           mkdir -p artifacts
           IFS=',' read -ra SEASON_LIST <<< "$SEASONS"
           for SEASON in "${SEASON_LIST[@]}"; do
-            SEASON="$(echo "$SEASON" | xargs)"
+            SEASON="${SEASON//[[:space:]]/}"
             echo "Staging and evaluating ${LEAGUE} ${SEASON}"
             DATABASE="artifacts/openligadb-${LEAGUE}-${SEASON}.sqlite3"
             python -m providers.openligadb_stage "$LEAGUE" "$SEASON" --database "$DATABASE"
