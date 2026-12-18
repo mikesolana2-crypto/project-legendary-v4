@@ -6,16 +6,19 @@ import logging
 import os
 import secrets
 import sqlite3
+import uuid
+from datetime import datetime, timezone
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.responses import HTMLResponse
-from pydantic import BaseModel, Field, StrictInt
+from pydantic import BaseModel, Field, StrictFloat, StrictInt
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 
 from providers.verify_fixture import verify as verify_fixture_record
 from audit.record_outcome import record as record_outcome_record
+from engine.forecast import create_forecast
 from providers.request_budget import DailyRequestBudget, RequestBudgetError
 
 from audit.report import build_report
@@ -24,7 +27,7 @@ from database.storage import dashboard_data, initialize
 
 DB_PATH = os.getenv("LEGENDARY_DB", "legendary.sqlite3")
 OPENFOOT_STAGING_PATH = os.getenv("OPENFOOT_STAGING_DB", "openfoot-staging-full.sqlite3")
-security = HTTPBasic()
+security = HTTPBasic(auto_error=False)
 logger = logging.getLogger("legendary.scheduler")
 initialize(DB_PATH)
 
@@ -81,7 +84,7 @@ app = FastAPI(
 )
 
 
-def require_dashboard_auth(credentials: HTTPBasicCredentials = Depends(security)):
+def require_dashboard_auth(credentials: HTTPBasicCredentials | None = Depends(security)):
     expected_user = os.getenv("DASHBOARD_USERNAME")
     expected_password = os.getenv("DASHBOARD_PASSWORD")
     production = os.getenv("APP_ENV", "development").lower() == "production"
@@ -89,6 +92,12 @@ def require_dashboard_auth(credentials: HTTPBasicCredentials = Depends(security)
         if production:
             raise HTTPException(status_code=503, detail="Dashboard authentication is not configured.")
         return True
+    if credentials is None:
+        raise HTTPException(
+            status_code=401,
+            detail="Dashboard credentials are required",
+            headers={"WWW-Authenticate": "Basic"},
+        )
     valid_user = secrets.compare_digest(credentials.username, expected_user)
     valid_password = secrets.compare_digest(credentials.password, expected_password)
     if not (valid_user and valid_password):
@@ -113,6 +122,24 @@ class OutcomeRequest(BaseModel):
     source_url: str = Field(min_length=10, max_length=2048)
 
 
+class ManualFixtureRequest(BaseModel):
+    competition: str = Field(min_length=2, max_length=200)
+    home_team: str = Field(min_length=2, max_length=200)
+    away_team: str = Field(min_length=2, max_length=200)
+    kickoff_utc: str = Field(min_length=20, max_length=40)
+    source_name: str = Field(min_length=2, max_length=200)
+    source_url: str = Field(min_length=10, max_length=2048)
+    notes: str = Field(min_length=10, max_length=1000)
+
+
+class ManualForecastRequest(BaseModel):
+    home_lambda: StrictFloat | StrictInt = Field(ge=0, le=10, allow_inf_nan=False)
+    away_lambda: StrictFloat | StrictInt = Field(ge=0, le=10, allow_inf_nan=False)
+    source_name: str = Field(min_length=2, max_length=200)
+    source_url: str = Field(min_length=10, max_length=2048)
+    notes: str = Field(min_length=10, max_length=1000)
+
+
 @app.post("/api/fixtures/{fixture_id}/verify", dependencies=[Depends(require_dashboard_auth)])
 def verify_fixture_endpoint(fixture_id: str, request: FixtureVerificationRequest):
     try:
@@ -125,6 +152,106 @@ def verify_fixture_endpoint(fixture_id: str, request: FixtureVerificationRequest
         "fixture_id": fixture_id,
         "verification_status": "verified",
         "verification": evidence,
+    }
+
+
+@app.post("/api/fixtures/manual", dependencies=[Depends(require_dashboard_auth)])
+def create_manual_fixture_endpoint(request: ManualFixtureRequest):
+    if not all(value.strip() for value in (
+        request.competition, request.home_team, request.away_team,
+        request.source_name, request.notes,
+    )) or len(request.notes.strip()) < 10:
+        raise HTTPException(status_code=400, detail="Fixture names, source and verification notes are required.")
+    if request.home_team.strip().casefold() == request.away_team.strip().casefold():
+        raise HTTPException(status_code=400, detail="Home and away teams must be different.")
+    try:
+        kickoff = datetime.fromisoformat(request.kickoff_utc.replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="kickoff_utc must be an ISO-8601 timestamp.") from exc
+    if kickoff.tzinfo is None or kickoff.utcoffset() is None:
+        raise HTTPException(status_code=400, detail="kickoff_utc must include a timezone.")
+    now = datetime.now(timezone.utc)
+    if kickoff <= now:
+        raise HTTPException(status_code=400, detail="Manual fixtures must be scheduled in the future.")
+    source_url = request.source_url
+    if not source_url.startswith("https://") or not request.source_name.strip():
+        raise HTTPException(status_code=400, detail="An official source name and HTTPS URL are required.")
+
+    fixture_id = "manual-" + uuid.uuid4().hex
+    kickoff_text = kickoff.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+    retrieved = now.isoformat().replace("+00:00", "Z")
+    try:
+        with sqlite3.connect(DB_PATH) as db:
+            candidates = db.execute(
+                """SELECT id, kickoff_utc FROM fixtures
+                   WHERE competition=? AND home_team=? AND away_team=?""",
+                (request.competition.strip(), request.home_team.strip(),
+                 request.away_team.strip()),
+            ).fetchall()
+            for existing_id, existing_kickoff in candidates:
+                try:
+                    existing_time = datetime.fromisoformat(
+                        existing_kickoff.replace("Z", "+00:00")
+                    )
+                except (AttributeError, TypeError, ValueError):
+                    continue
+                if existing_time.tzinfo is not None and existing_time.astimezone(timezone.utc) == kickoff:
+                    raise HTTPException(status_code=409, detail="This fixture is already recorded.")
+            db.execute(
+                """INSERT INTO fixtures
+                   (id, competition, home_team, away_team, kickoff_utc,
+                    source_name, source_url, retrieved_at_utc, verification_status)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'unverified')""",
+                (fixture_id, request.competition.strip(), request.home_team.strip(),
+                 request.away_team.strip(), kickoff_text, request.source_name.strip(),
+                 source_url, retrieved),
+            )
+        evidence = verify_fixture_record(
+            DB_PATH, fixture_id, request.source_name, source_url, request.notes
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {
+        "fixture_id": fixture_id,
+        "verification_status": "verified",
+        "verification": evidence,
+    }
+
+
+@app.post("/api/fixtures/{fixture_id}/forecast/manual", dependencies=[Depends(require_dashboard_auth)])
+def create_manual_forecast_endpoint(fixture_id: str, request: ManualForecastRequest):
+    if not request.source_name.strip() or len(request.notes.strip()) < 10:
+        raise HTTPException(status_code=400, detail="A source name and meaningful method notes are required.")
+    captured = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    snapshot = {
+        "input_method": "manual_user_supplied_expected_goals",
+        "notes": request.notes.strip(),
+        "home_lambda": float(request.home_lambda),
+        "away_lambda": float(request.away_lambda),
+        "source_name": request.source_name.strip(),
+        "source_url": request.source_url,
+        "disclaimer": "Expected-goal rates were entered manually; they were not fetched or calculated by a provider.",
+    }
+    try:
+        result = create_forecast(
+            database_path=DB_PATH,
+            fixture_id=fixture_id,
+            snapshot_payload=snapshot,
+            source_name=request.source_name,
+            source_url=request.source_url,
+            captured_at_utc=captured,
+            home_lambda=float(request.home_lambda),
+            away_lambda=float(request.away_lambda),
+            model_version="manual-input-independent-poisson-0.1.0",
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {
+        "fixture_id": fixture_id,
+        "prediction_id": result["prediction_id"],
+        "created_at_utc": result["created_at_utc"],
+        "probabilities": result["probabilities"],
+        "input_method": "manual_user_supplied_expected_goals",
     }
 
 

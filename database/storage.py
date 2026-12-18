@@ -37,7 +37,10 @@ def dashboard_data(database_path: str = "legendary.sqlite3") -> dict:
                    o.away_goals AS outcome_away_goals,
                    o.recorded_at_utc AS outcome_recorded_at_utc,
                    o.source_name AS outcome_source_name,
-                   o.source_url AS outcome_source_url
+                   o.source_url AS outcome_source_url,
+                   CASE WHEN EXISTS (
+                       SELECT 1 FROM predictions p2 WHERE p2.fixture_id = f.id
+                   ) THEN 1 ELSE 0 END AS has_forecast
             FROM fixtures f
             LEFT JOIN outcomes o ON o.fixture_id = f.id
             LEFT JOIN fixture_verifications v
