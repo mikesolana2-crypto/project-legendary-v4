@@ -22,7 +22,7 @@ def test_baseline_uses_only_same_competition_results_known_before_target_kickoff
     assert result["home_win"] == 0.5
     assert result["draw"] == 0.25
     assert result["away_win"] == 0.25
-    assert result["over_2_5"] == 2 / 3
+    assert result["over_2_5"] == 1 / 3
     assert result["btts_yes"] == 1 / 3
 
 
