@@ -96,3 +96,72 @@ def test_usage_reports_current_day_and_next_reset(tmp_path):
     usage = budget.usage()
     assert usage["requests_used"] == 1
     assert usage["requests_remaining"] == 9
+
+
+
+def test_api_client_fails_closed_when_budget_database_is_unavailable(tmp_path, monkeypatch):
+    sent = []
+    monkeypatch.setattr(
+        "providers.api_football.urlopen",
+        lambda request, timeout: sent.append(request) or FakeResponse(),
+    )
+    missing_parent = tmp_path / "missing-parent"
+    client = ApiFootballClient(
+        api_key="test-key",
+        database_path=str(missing_parent / "budget.db"),
+        daily_request_limit=10,
+    )
+    with pytest.raises(ProviderError, match="Could not verify"):
+        client.get("fixtures", {"date": "2026-12-18"})
+    assert sent == []
+
+
+def test_budget_rejects_naive_utc_clock(tmp_path):
+    budget = DailyRequestBudget(
+        str(tmp_path / "budget.db"),
+        clock=lambda: datetime(2026, 12, 18, 12, 0),
+    )
+    with pytest.raises(RequestBudgetError, match="UTC-aware"):
+        budget.reserve()
+
+
+def test_budget_rejects_corrupt_shared_rate_timestamp(tmp_path):
+    path = str(tmp_path / "corrupt.db")
+    with sqlite3.connect(path) as db:
+        db.execute("""CREATE TABLE api_request_usage (
+            request_date_utc TEXT PRIMARY KEY,
+            request_count INTEGER NOT NULL,
+            updated_at_utc TEXT NOT NULL
+        )""")
+        db.execute("""CREATE TABLE api_request_rate_state (
+            id INTEGER PRIMARY KEY CHECK (id = 1),
+            last_request_at_utc TEXT
+        )""")
+        db.execute(
+            "INSERT INTO api_request_rate_state (id, last_request_at_utc) VALUES (1, 'not-a-date')"
+        )
+    budget = DailyRequestBudget(path)
+    with pytest.raises(RequestBudgetError, match="Invalid stored API request timestamp"):
+        budget.reserve()
+
+
+def test_daily_budget_limit_is_atomic_under_concurrent_reservations(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+
+    path = str(tmp_path / "concurrent.db")
+    budget = DailyRequestBudget(path, daily_limit=1)
+
+    def reserve():
+        try:
+            return budget.reserve()
+        except RequestBudgetError:
+            return "blocked"
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(lambda _: reserve(), range(2)))
+
+    assert sorted(results, key=str) == [1, "blocked"]
+    with sqlite3.connect(path) as db:
+        assert db.execute(
+            "SELECT request_count FROM api_request_usage"
+        ).fetchone()[0] == 1
