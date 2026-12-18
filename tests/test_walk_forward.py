@@ -171,6 +171,10 @@ def test_backtest_csv_export_contains_summary_metrics_and_calibration():
         "excluded_insufficient_team_history": 4,
         "excluded_invalid_outcome_timestamp": 0,
         "history_rows_without_update_timestamp": 0,
+        "model_method": "Poisson goal-rate model",
+        "baseline_method": "Historical frequency",
+        "warning": "Research only",
+        "sample_warning": "Small sample",
         "metrics": {"1x2_brier": 0.61},
         "baseline_metrics": {"1x2_brier": 0.64},
         "model_minus_baseline": {"1x2_brier": -0.03},
@@ -188,6 +192,8 @@ def test_backtest_csv_export_contains_summary_metrics_and_calibration():
     rows = list(csv.DictReader(io.StringIO(backtest_csv(report))))
 
     assert rows[0]["section"] == "summary"
+    assert any(row["metric"] == "warning" and row["value"] == "Research only"
+               for row in rows)
     assert any(row["section"] == "metric" and row["source"] == "model"
                and row["metric"] == "1x2_brier" and row["value"] == "0.61"
                for row in rows)
