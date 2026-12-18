@@ -45,6 +45,11 @@ def test_dashboard_returns_only_recent_form_summary_from_snapshot(tmp_path):
     result = dashboard_data(_database(tmp_path, payload))
     prediction = result["predictions"][0]
     assert prediction["recent_form"] == form
+    assert prediction["home_lambda"] == 1.2
+    assert prediction["away_lambda"] == 0.8
+    assert prediction["snapshot_source_name"] == "Official"
+    assert prediction["snapshot_source_url"] == "https://official.example/data"
+    assert prediction["snapshot_captured_at_utc"] == "2098-12-31T12:00:00Z"
     assert prediction["recent_form_usage"] == "descriptive_only_not_used_in_probabilities"
     assert "large_provider_payload" not in prediction
     assert "snapshot_payload_json" not in prediction
