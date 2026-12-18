@@ -155,3 +155,68 @@ def test_calibration_bins_include_probability_one_in_last_bin():
     assert bins[0]["count"] == 1
     assert bins[-1]["upper_bound"] == 1.0
     assert bins[-1]["count"] == 1
+
+
+
+def test_backtest_csv_export_contains_summary_metrics_and_calibration():
+    import csv
+    import io
+
+    from audit.backtest_export import backtest_csv
+
+    report = {
+        "evaluation_type": "expanding_window_walk_forward",
+        "input_finished_matches": 12,
+        "eligible_forecasts": 8,
+        "excluded_insufficient_team_history": 4,
+        "excluded_invalid_outcome_timestamp": 0,
+        "history_rows_without_update_timestamp": 0,
+        "model_method": "Poisson goal-rate model",
+        "baseline_method": "Historical frequency",
+        "warning": "Research only",
+        "sample_warning": "Small sample",
+        "metrics": {"1x2_brier": 0.61},
+        "baseline_metrics": {"1x2_brier": 0.64},
+        "model_minus_baseline": {"1x2_brier": -0.03},
+        "calibration_bins": {
+            "model": {"over_2_5": [{
+                "lower_bound": 0.5, "upper_bound": 0.6, "count": 8,
+                "mean_probability": 0.55, "observed_frequency": 0.5,
+                "absolute_gap": 0.05,
+            }]},
+            "baseline": {"over_2_5": []},
+        },
+        "source": {"provider": "OpenLigaDB", "validation": {"valid": 12}},
+    }
+
+    rows = list(csv.DictReader(io.StringIO(backtest_csv(report))))
+
+    assert rows[0]["section"] == "summary"
+    assert any(row["metric"] == "warning" and row["value"] == "Research only"
+               for row in rows)
+    assert any(row["section"] == "metric" and row["source"] == "model"
+               and row["metric"] == "1x2_brier" and row["value"] == "0.61"
+               for row in rows)
+    calibration = next(row for row in rows if row["section"] == "calibration")
+    assert calibration["metric"] == "over_2_5"
+    assert calibration["count"] == "8"
+    assert calibration["mean_probability"] == "0.55"
+    assert any(row["section"] == "source" and row["metric"] == "validation"
+               and row["value"] == '{"valid":12}' for row in rows)
+
+
+def test_backtest_csv_export_handles_empty_report():
+    import csv
+    import io
+
+    from audit.backtest_export import backtest_csv
+
+    rows = list(csv.DictReader(io.StringIO(backtest_csv({
+        "eligible_forecasts": 0, "metrics": None,
+        "baseline_metrics": None, "model_minus_baseline": None,
+        "calibration_bins": None,
+    }))))
+
+    assert len(rows) == 10
+    eligible = next(row for row in rows if row["metric"] == "eligible_forecasts")
+    assert eligible["value"] == "0"
