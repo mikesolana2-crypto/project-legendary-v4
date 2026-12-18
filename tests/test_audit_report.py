@@ -190,3 +190,45 @@ def test_audit_does_not_create_missing_database(tmp_path):
     with pytest.raises(sqlite3.OperationalError):
         build_report(str(path))
     assert not path.exists()
+
+
+def test_audit_excludes_superseded_forecasts_and_reports_metric_sample_counts(tmp_path):
+    path = str(tmp_path / "superseded.db")
+    initialize(path)
+    probabilities = {
+        "home_win": 0.6, "draw": 0.25, "away_win": 0.15,
+        "over_2_5": 0.55, "btts_yes": 0.5,
+    }
+    payload = "{}"
+    digest = hashlib.sha256(payload.encode()).hexdigest()
+    with sqlite3.connect(path) as db:
+        db.execute("""INSERT INTO fixtures VALUES
+            ('f','League','Home','Away','2099-01-02T00:00:00Z','Official',
+             'https://official.example/f','2099-01-01T00:00:00Z','verified')""")
+        for snapshot_id, prediction_id, status, created in (
+            ("old-s", "old-p", "superseded", "2099-01-01T01:30:00Z"),
+            ("new-s", "new-p", "active", "2099-01-01T02:00:00Z"),
+        ):
+            db.execute("""INSERT INTO data_snapshots VALUES
+                (?, 'f', '2099-01-01T01:00:00Z', 'Official',
+                 'https://official.example/s', ?, ?)""",
+                       (snapshot_id, payload, digest))
+            db.execute("""INSERT INTO predictions
+                (id, fixture_id, snapshot_id, created_at_utc, model_version,
+                 home_lambda, away_lambda, probabilities_json, status)
+                VALUES (?, 'f', ?, ?, 'test', 1.2, 0.8, ?, ?)""",
+                       (prediction_id, snapshot_id, created, json.dumps(probabilities), status))
+        db.execute("""INSERT INTO outcomes VALUES
+            ('f','2099-01-03T00:00:00Z',2,1,'Official','https://official.example/result')""")
+
+    report = build_report(path)
+
+    assert report["eligible_forecasts"] == 1
+    assert report["scored_forecasts_1x2"] == 1
+    assert report["excluded_superseded_forecasts"] == 1
+    assert report["metric_sample_counts"] == {
+        "1x2_brier": 1, "1x2_log_loss": 1,
+        "over_2_5_brier": 1, "over_2_5_log_loss": 1,
+        "btts_brier": 1, "btts_log_loss": 1,
+    }
+    assert "Fewer than 30" in report["sample_warning"]

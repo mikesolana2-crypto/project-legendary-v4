@@ -106,7 +106,7 @@ After a match has finished, record its final score from a documented source:
 python -m audit.record_outcome apifootball-123 2 1 "Official league site" https://official.example/result
 ```
 
-The audit report is available at `GET /api/audit`. It reports Brier score and log loss for eligible pre-kickoff forecasts only. Lower scores are better; these metrics do not by themselves establish betting value.
+The audit report is available at `GET /api/audit`. It reports Brier score and log loss for eligible pre-kickoff forecasts only. Lower scores are better; these metrics do not by themselves establish betting value. Superseded forecasts are excluded so revised predictions do not inflate the evaluation sample; the report exposes per-metric sample counts and warns when the 1X2 sample is below 30. Treat small samples as preliminary, not proof of predictive skill.
 
 ## Dashboard and security
 

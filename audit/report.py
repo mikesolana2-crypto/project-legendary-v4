@@ -52,7 +52,7 @@ def build_report(database_path: str = "legendary.sqlite3") -> dict:
             SELECT p.fixture_id, p.snapshot_id, p.created_at_utc,
                    f.kickoff_utc, f.competition, p.model_version,
                    ds.fixture_id, ds.captured_at_utc, ds.payload_json,
-                   ds.content_sha256, o.recorded_at_utc,
+                   ds.content_sha256, p.status, o.recorded_at_utc,
                    o.home_goals, o.away_goals, p.probabilities_json
             FROM predictions p
             JOIN fixtures f ON f.id = p.fixture_id
@@ -67,9 +67,13 @@ def build_report(database_path: str = "legendary.sqlite3") -> dict:
     excluded_pre_kickoff_outcome = 0
     excluded_invalid_score = 0
     excluded_invalid_timestamp = 0
+    excluded_superseded_forecasts = 0
     for (fixture_id, snapshot_id, created, kickoff, competition, model_version,
          snapshot_fixture_id, captured, snapshot_payload, snapshot_hash,
-         outcome_recorded, hg, ag, probabilities_payload) in rows:
+         prediction_status, outcome_recorded, hg, ag, probabilities_payload) in rows:
+        if prediction_status != "active":
+            excluded_superseded_forecasts += 1
+            continue
         try:
             created_at = _aware(created)
             kickoff_at = _aware(kickoff)
@@ -101,7 +105,7 @@ def build_report(database_path: str = "legendary.sqlite3") -> dict:
 
     excluded_total = (excluded_post_kickoff + excluded_invalid_snapshot
                       + excluded_pre_kickoff_outcome + excluded_invalid_score
-                      + excluded_invalid_timestamp)
+                      + excluded_invalid_timestamp + excluded_superseded_forecasts)
     if not eligible:
         return {
             "eligible_forecasts": 0,
@@ -110,7 +114,9 @@ def build_report(database_path: str = "legendary.sqlite3") -> dict:
             "excluded_pre_kickoff_outcomes": excluded_pre_kickoff_outcome,
             "excluded_invalid_scores": excluded_invalid_score,
             "excluded_invalid_timestamps": excluded_invalid_timestamp,
+            "excluded_superseded_forecasts": excluded_superseded_forecasts,
             "excluded_total": excluded_total,
+            "metric_sample_counts": {key: 0 for key in ("1x2_brier", "1x2_log_loss", "over_2_5_brier", "over_2_5_log_loss", "btts_brier", "btts_log_loss")},
             "message": "No eligible pre-kickoff forecasts with valid snapshots and recorded outcomes yet.",
             "metrics": None,
             "calibration": None,
@@ -204,9 +210,12 @@ def build_report(database_path: str = "legendary.sqlite3") -> dict:
         "excluded_pre_kickoff_outcomes": excluded_pre_kickoff_outcome,
         "excluded_invalid_scores": excluded_invalid_score,
         "excluded_invalid_timestamps": excluded_invalid_timestamp,
+        "excluded_superseded_forecasts": excluded_superseded_forecasts,
         "excluded_total": excluded_total,
+        "metric_sample_counts": {key: len(values) for key, values in metric_values.items()},
         "metrics": metrics,
         "calibration": {key: _calibration_bins(values) for key, values in calibration_pairs.items()},
         "segments": segments,
-        "interpretation": "Lower Brier score and log loss are better. Calibration bins compare mean predicted probability with observed frequency; small samples are noisy. These metrics alone do not establish betting value.",
+        "interpretation": "Lower Brier score and log loss are better. Calibration bins compare mean predicted probability with observed frequency. Samples below 30 forecasts are especially noisy and should be treated as preliminary; even larger samples do not establish betting value.",
+        "sample_warning": ("Fewer than 30 scored forecasts: treat all metrics as preliminary, not evidence of predictive skill." if scored_1x2 < 30 else "Metrics are descriptive; assess them on a larger, chronologically separated sample before drawing conclusions."),
     }

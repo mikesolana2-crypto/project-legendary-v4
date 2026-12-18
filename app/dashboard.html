@@ -270,10 +270,27 @@ function recentFormMarkup(prediction){
 }
 function renderAudit(a){
  const el=document.getElementById("audit");
- if(!a.metrics){el.innerHTML='<div class="muted">'+esc(a.message||"No scored forecasts yet.")+'</div><div class="calibration">No performance claim is made until forecasts created before kickoff have independently recorded outcomes.</div>';return;}
- const metrics=Object.entries(a.metrics).map(([k,v])=>'<div class="auditmetric"><span>'+esc(k.replaceAll("_"," "))+'</span><strong>'+(v===null?'N/A':Number(v).toFixed(4))+'</strong></div>').join("");
- const calibration=Object.entries(a.calibration||{}).map(([name,bins])=>'<div class="calibration"><strong>'+esc(name.replaceAll("_"," "))+' calibration</strong>'+bins.map(b=>' <br>n='+esc(b.count)+' · predicted '+Number(b.mean_predicted).toFixed(2)+' · observed '+Number(b.observed_frequency).toFixed(2)).join("")+'</div>').join("");
- el.innerHTML='<div class="muted">Eligible forecasts: '+esc(a.eligible_forecasts)+'</div>'+metrics+calibration;
+ const excluded=a.excluded_superseded_forecasts||0;
+ if(!a.metrics){
+  el.innerHTML='<div class="muted">'+esc(a.message||"No scored forecasts yet.")+'</div>'
+   +'<div class="calibration">Superseded forecasts excluded: '+esc(excluded)
+   +'. No performance claim is made until eligible pre-kickoff forecasts have recorded outcomes.</div>';
+  return;
+ }
+ const metrics=Object.entries(a.metrics).map(([k,v])=>{
+  const count=(a.metric_sample_counts||{})[k]??0;
+  return '<div class="auditmetric"><span>'+esc(k.replaceAll("_"," "))
+   +' <small>(n='+esc(count)+')</small></span><strong>'
+   +(v===null?'N/A':Number(v).toFixed(4))+'</strong></div>';
+ }).join("");
+ const calibration=Object.entries(a.calibration||{}).map(([name,bins])=>
+  '<div class="calibration"><strong>'+esc(name.replaceAll("_"," "))+' calibration</strong>'
+  +bins.map(b=>' <br>n='+esc(b.count)+' · predicted '+Number(b.mean_predicted).toFixed(2)
+   +' · observed '+Number(b.observed_frequency).toFixed(2)).join("")+'</div>').join("");
+ el.innerHTML='<div class="muted">Eligible forecasts: '+esc(a.eligible_forecasts)
+  +' · 1X2 scored: '+esc(a.scored_forecasts_1x2??0)
+  +' · superseded excluded: '+esc(excluded)+'</div>'+metrics+calibration
+  +'<div class="calibration">'+esc(a.sample_warning||a.interpretation||"Metrics are descriptive only.")+'</div>';
 }
 async function load(){
  const status=document.getElementById("status"),error=document.getElementById("error");status.textContent="SYNCING";error.textContent="";
