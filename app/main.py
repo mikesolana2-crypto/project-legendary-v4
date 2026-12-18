@@ -151,6 +151,11 @@ def verify_fixture_endpoint(fixture_id: str, request: FixtureVerificationRequest
 
 @app.post("/api/fixtures/manual", dependencies=[Depends(require_dashboard_auth)])
 def create_manual_fixture_endpoint(request: ManualFixtureRequest):
+    if not all(value.strip() for value in (
+        request.competition, request.home_team, request.away_team,
+        request.source_name, request.notes,
+    )) or len(request.notes.strip()) < 10:
+        raise HTTPException(status_code=400, detail="Fixture names, source and verification notes are required.")
     if request.home_team.strip().casefold() == request.away_team.strip().casefold():
         raise HTTPException(status_code=400, detail="Home and away teams must be different.")
     try:
@@ -209,6 +214,8 @@ def create_manual_fixture_endpoint(request: ManualFixtureRequest):
 
 @app.post("/api/fixtures/{fixture_id}/forecast/manual", dependencies=[Depends(require_dashboard_auth)])
 def create_manual_forecast_endpoint(fixture_id: str, request: ManualForecastRequest):
+    if not request.source_name.strip() or len(request.notes.strip()) < 10:
+        raise HTTPException(status_code=400, detail="A source name and meaningful method notes are required.")
     captured = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
     snapshot = {
         "input_method": "manual_user_supplied_expected_goals",
