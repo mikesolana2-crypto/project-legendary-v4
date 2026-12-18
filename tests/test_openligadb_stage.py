@@ -41,7 +41,7 @@ class FakeClient:
         }
 
 
-def test_stage_fetches_once_then_uses_last_changed_cache(tmp_path):
+def test_stage_fetches_full_season_without_invalid_season_wide_change_request(tmp_path):
     path = str(tmp_path / "staging.sqlite3")
     client = FakeClient()
 
@@ -51,14 +51,27 @@ def test_stage_fetches_once_then_uses_last_changed_cache(tmp_path):
     assert first["status"] == "staged"
     assert first["full_fetch_performed"] is True
     assert first["validation"]["finished_with_valid_scores"] == 1
+    assert second["status"] == "staged"
+    assert second["snapshot_id"] != first["snapshot_id"]
+    assert client.matches_calls == 2
+
+    with sqlite3.connect(path) as db:
+        rows = db.execute("SELECT COUNT(*) FROM openligadb_snapshots").fetchone()[0]
+    assert rows == 2
+
+
+def test_stage_uses_last_changed_cache_for_matchday(tmp_path):
+    path = str(tmp_path / "staging.sqlite3")
+    client = FakeClient()
+
+    first = stage(path, "bl1", 2026, group_order_id=1, client=client)
+    second = stage(path, "bl1", 2026, group_order_id=1, client=client)
+
+    assert first["status"] == "staged"
     assert second["status"] == "unchanged"
     assert second["snapshot_id"] == first["snapshot_id"]
     assert second["full_fetch_performed"] is False
     assert client.matches_calls == 1
-
-    with sqlite3.connect(path) as db:
-        rows = db.execute("SELECT COUNT(*) FROM openligadb_snapshots").fetchone()[0]
-    assert rows == 1
 
 
 def test_stage_keeps_new_snapshot_when_provider_change_marker_moves(tmp_path):
