@@ -39,3 +39,23 @@ def test_probabilities_are_bounded_and_complementary():
 def test_equal_rates_are_symmetric():
     result = match_probabilities(1.2, 1.2)
     assert result["home_win"] == pytest.approx(result["away_win"])
+
+
+def test_top_scorelines_are_sorted_and_match_normalized_score_matrix():
+    from engine.poisson import top_scorelines
+
+    result = top_scorelines(1.45, 0.95, limit=5)
+    assert len(result) == 5
+    probabilities = [item["probability"] for item in result]
+    assert probabilities == sorted(probabilities, reverse=True)
+    assert result[0]["home_goals"] == 1
+    assert result[0]["away_goals"] == 0
+    assert all(0 <= value <= 1 for value in probabilities)
+
+
+@pytest.mark.parametrize("limit", [0, 26, True, 1.5])
+def test_top_scorelines_rejects_invalid_limit(limit):
+    from engine.poisson import top_scorelines
+
+    with pytest.raises(ValueError, match="limit"):
+        top_scorelines(1.2, 0.8, limit=limit)
