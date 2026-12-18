@@ -105,7 +105,7 @@ def build_report(database_path: str = "legendary.sqlite3") -> dict:
 
     excluded_total = (excluded_post_kickoff + excluded_invalid_snapshot
                       + excluded_pre_kickoff_outcome + excluded_invalid_score
-                      + excluded_invalid_timestamp)
+                      + excluded_invalid_timestamp + excluded_superseded_forecasts)
     if not eligible:
         return {
             "eligible_forecasts": 0,
