@@ -55,7 +55,11 @@ def build_report(database_path: str = "legendary.sqlite3") -> dict:
                    f.kickoff_utc, f.competition, p.model_version,
                    ds.fixture_id, ds.captured_at_utc, ds.payload_json,
                    ds.content_sha256, p.status, o.recorded_at_utc,
-                   o.home_goals, o.away_goals, p.probabilities_json
+                   o.home_goals, o.away_goals, p.probabilities_json,
+                   ROW_NUMBER() OVER (
+                       PARTITION BY p.fixture_id
+                       ORDER BY p.created_at_utc DESC, p.id DESC
+                   ) AS forecast_rank
             FROM predictions p
             JOIN fixtures f ON f.id = p.fixture_id
             JOIN data_snapshots ds ON ds.id = p.snapshot_id
@@ -90,11 +94,16 @@ def build_report(database_path: str = "legendary.sqlite3") -> dict:
     excluded_invalid_score = 0
     excluded_invalid_timestamp = 0
     excluded_superseded_forecasts = 0
+    excluded_earlier_forecasts = 0
     for (fixture_id, snapshot_id, created, kickoff, competition, model_version,
          snapshot_fixture_id, captured, snapshot_payload, snapshot_hash,
-         prediction_status, outcome_recorded, hg, ag, probabilities_payload) in rows:
+         prediction_status, outcome_recorded, hg, ag, probabilities_payload,
+         forecast_rank) in rows:
         if prediction_status != "active":
             excluded_superseded_forecasts += 1
+            continue
+        if forecast_rank > 1:
+            excluded_earlier_forecasts += 1
             continue
         try:
             created_at = _aware(created)
@@ -127,7 +136,8 @@ def build_report(database_path: str = "legendary.sqlite3") -> dict:
 
     excluded_total = (excluded_post_kickoff + excluded_invalid_snapshot
                       + excluded_pre_kickoff_outcome + excluded_invalid_score
-                      + excluded_invalid_timestamp + excluded_superseded_forecasts)
+                      + excluded_invalid_timestamp + excluded_superseded_forecasts
+                      + excluded_earlier_forecasts)
     if not eligible:
         return {
             "eligible_forecasts": 0,
@@ -137,6 +147,7 @@ def build_report(database_path: str = "legendary.sqlite3") -> dict:
             "excluded_invalid_scores": excluded_invalid_score,
             "excluded_invalid_timestamps": excluded_invalid_timestamp,
             "excluded_superseded_forecasts": excluded_superseded_forecasts,
+            "excluded_earlier_forecasts": excluded_earlier_forecasts,
             "excluded_total": excluded_total,
             "metric_sample_counts": {key: 0 for key in ("1x2_brier", "1x2_log_loss", "over_2_5_brier", "over_2_5_log_loss", "btts_brier", "btts_log_loss")},
             "message": "No eligible pre-kickoff forecasts with valid snapshots and recorded outcomes yet.",
@@ -265,6 +276,7 @@ def build_report(database_path: str = "legendary.sqlite3") -> dict:
         "excluded_invalid_scores": excluded_invalid_score,
         "excluded_invalid_timestamps": excluded_invalid_timestamp,
         "excluded_superseded_forecasts": excluded_superseded_forecasts,
+        "excluded_earlier_forecasts": excluded_earlier_forecasts,
         "excluded_total": excluded_total,
         "metric_sample_counts": {key: len(values) for key, values in metric_values.items()},
         "metrics": metrics,
