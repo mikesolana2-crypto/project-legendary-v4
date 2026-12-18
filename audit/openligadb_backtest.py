@@ -4,8 +4,10 @@ from __future__ import annotations
 import argparse
 import json
 import sqlite3
+import sys
 from pathlib import Path
 
+from audit.backtest_export import backtest_csv
 from audit.walk_forward import walk_forward_backtest
 
 
@@ -43,6 +45,17 @@ if __name__ == "__main__":
     parser.add_argument("--group", type=int, default=None)
     parser.add_argument("--database", default="openligadb-staging.sqlite3")
     parser.add_argument("--min-team-history", type=int, default=1)
+    parser.add_argument("--format", choices=("json", "csv"), default="json",
+                        help="report format (default: json)")
+    parser.add_argument("--output", type=Path, default=None,
+                        help="write the report to this file instead of stdout")
     args = parser.parse_args()
-    print(json.dumps(run(args.database, args.league_shortcut, args.season,
-                         args.group, args.min_team_history), indent=2))
+    report = run(args.database, args.league_shortcut, args.season,
+                 args.group, args.min_team_history)
+    rendered = (backtest_csv(report) if args.format == "csv"
+                else json.dumps(report, indent=2, allow_nan=False) + "\\n")
+    if args.output:
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(rendered, encoding="utf-8", newline="")
+    else:
+        sys.stdout.write(rendered)
