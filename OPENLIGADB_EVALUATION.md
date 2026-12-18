@@ -75,18 +75,17 @@ python -m audit.openligadb_backtest bl1 2026 --database openligadb-staging.sqlit
 The backtest requires each target result to have a valid
 `lastUpdateDateTime` at or after kickoff. Its historical features use only
 same-competition matches with both kickoff and `lastUpdateDateTime` strictly
-before each target kickoff. It estimates venue-
-specific team goal rates with shrinkage and compares them against a historical
-frequency baseline. Matches lacking sufficient earlier home/away team history
-are excluded. The report includes exclusion counts and sample warnings. Because
-OpenLigaDB has no immutable historical snapshots, this remains a research
-diagnostic, not proof of the information available to a historical bettor or
-of live predictive performance.
+before each target kickoff. It estimates venue-specific team goal rates with
+shrinkage and compares them against a historical frequency baseline. Matches
+lacking sufficient earlier home/away team history are excluded. The report
+includes exclusion counts and sample warnings. Because OpenLigaDB has no
+immutable historical snapshots, this remains a research diagnostic, not proof
+of the information available to a historical bettor or of live predictive
+performance.
 
 This is an optional data-source evaluation. It is not enabled in the production
 forecast pipeline and does not replace the existing fixture-verification
 process.
-
 
 ## Walk-forward probability calibration
 
@@ -97,7 +96,6 @@ observed event frequency, and absolute calibration gap. Compare the mean
 probability with the observed frequency; sparse bins are noisy and must not be
 treated as proof of calibration. These are aggregate diagnostics, not
 individual-match predictions or a substitute for a larger untouched test set.
-
 
 ## Exporting backtest reports
 
@@ -115,9 +113,11 @@ To save the complete nested report as JSON instead:
 python -m audit.openligadb_backtest bl1 2026 --database openligadb-staging.sqlite3 --output reports/bl1-2026.json
 ```
 
-The exporter performs no network or database writes; it only reads the staged
-snapshot and writes the requested report file.
-
+The CSV summary also preserves the dataset coverage diagnostics, per-metric
+sample counts, and prior-history depth as compact JSON values. This makes it
+possible to inspect the data behind each score without switching to the JSON
+report. The exporter performs no network or database writes; it only reads the
+staged snapshot and writes the requested report file.
 
 ## Dataset quality warnings
 
