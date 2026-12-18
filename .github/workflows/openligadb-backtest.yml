@@ -1,5 +1,7 @@
 name: OpenLigaDB historical backtest
 
+# The main-branch push trigger is intentionally limited to workflow-file changes.
+# Merge this workflow revision to launch the one-time initial season evaluation.
 on:
   push:
     branches: [main]
