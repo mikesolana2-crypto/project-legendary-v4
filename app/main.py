@@ -5,15 +5,17 @@ import json
 import logging
 import os
 import secrets
+import sqlite3
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.responses import HTMLResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictInt
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 
 from providers.verify_fixture import verify as verify_fixture_record
+from audit.record_outcome import record as record_outcome_record
 from providers.request_budget import DailyRequestBudget, RequestBudgetError
 
 from audit.report import build_report
@@ -104,6 +106,13 @@ class FixtureVerificationRequest(BaseModel):
     notes: str = Field(default="", max_length=1000)
 
 
+class OutcomeRequest(BaseModel):
+    home_goals: StrictInt = Field(ge=0)
+    away_goals: StrictInt = Field(ge=0)
+    source_name: str = Field(min_length=2, max_length=200)
+    source_url: str = Field(min_length=10, max_length=2048)
+
+
 @app.post("/api/fixtures/{fixture_id}/verify", dependencies=[Depends(require_dashboard_auth)])
 def verify_fixture_endpoint(fixture_id: str, request: FixtureVerificationRequest):
     try:
@@ -116,6 +125,35 @@ def verify_fixture_endpoint(fixture_id: str, request: FixtureVerificationRequest
         "fixture_id": fixture_id,
         "verification_status": "verified",
         "verification": evidence,
+    }
+
+
+@app.post("/api/fixtures/{fixture_id}/outcome", dependencies=[Depends(require_dashboard_auth)])
+def record_outcome_endpoint(fixture_id: str, request: OutcomeRequest):
+    try:
+        record_outcome_record(
+            DB_PATH,
+            fixture_id,
+            request.home_goals,
+            request.away_goals,
+            request.source_name,
+            request.source_url,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except sqlite3.IntegrityError as exc:
+        raise HTTPException(
+            status_code=409,
+            detail="An outcome is already recorded for this fixture.",
+        ) from exc
+    return {
+        "fixture_id": fixture_id,
+        "outcome": {
+            "home_goals": request.home_goals,
+            "away_goals": request.away_goals,
+            "source_name": request.source_name.strip(),
+            "source_url": request.source_url,
+        },
     }
 
 
