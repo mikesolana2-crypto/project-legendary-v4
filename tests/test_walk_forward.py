@@ -10,6 +10,7 @@ def match(match_id, kickoff, updated, home, away, home_goals, away_goals):
         "leagueSeason": 2026,
         "matchDateTimeUTC": kickoff,
         "lastUpdateDateTime": updated,
+        "timeZoneID": "W. Europe Standard Time",
         "team1": {"teamName": home},
         "team2": {"teamName": away},
         "matchIsFinished": True,
@@ -19,6 +20,21 @@ def match(match_id, kickoff, updated, home, away, home_goals, away_goals):
             "pointsTeam2": away_goals,
         }],
     }
+
+
+def test_walk_forward_parses_naive_openligadb_update_timestamps():
+    payload = {"data": [
+        match(1, "2026-08-01T15:00:00Z", "2026-08-01T20:00:00", "H", "X", 2, 0),
+        match(2, "2026-08-02T15:00:00Z", "2026-08-02T20:00:00", "Z", "Y", 0, 1),
+        match(3, "2026-08-03T15:00:00Z", "2026-08-03T20:00:00", "H", "Y", 1, 0),
+    ]}
+
+    report = walk_forward_backtest(payload)
+
+    assert report["dataset_diagnostics"]["matches_without_update_timestamp"] == 0
+    assert report["dataset_diagnostics"]["update_timestamp_coverage"] == 1.0
+    assert report["excluded_invalid_outcome_timestamp"] == 0
+    assert report["eligible_forecasts"] == 1
 
 
 def test_walk_forward_uses_only_results_updated_before_target_kickoff():
