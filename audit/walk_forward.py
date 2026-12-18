@@ -260,8 +260,8 @@ def walk_forward_backtest(
         )
     if no_update_timestamp:
         data_quality_warnings.append(
-            f"{no_update_timestamp} result(s) lack a safely interpretable lastUpdateDateTime "
-            "and cannot be used as historical outcomes or prior features."
+            f"{no_update_timestamp} result(s) lack lastUpdateDateTime or a safely "
+            "interpretable timezone and cannot be used as historical outcomes or prior features."
         )
     if inferred_timezone_matches:
         data_quality_warnings.append(
