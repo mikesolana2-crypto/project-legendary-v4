@@ -251,6 +251,6 @@ def test_backtest_csv_export_handles_empty_report():
         "calibration_bins": None,
     }))))
 
-    assert len(rows) == 10
+    assert len(rows) == 11
     eligible = next(row for row in rows if row["metric"] == "eligible_forecasts")
     assert eligible["value"] == "0"
