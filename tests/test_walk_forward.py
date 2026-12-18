@@ -110,6 +110,27 @@ def test_backtest_runner_loads_matching_staged_snapshot(tmp_path):
     assert report["eligible_forecasts"] == 0
 
 
+def test_walk_forward_reports_dataset_coverage_diagnostics():
+    payload = {"data": [
+        match(1, "2026-08-01T15:00:00Z", "2026-08-01T17:00:00Z", "H", "X", 2, 0),
+        match(2, "2026-08-02T15:00:00Z", None, "H", "Y", 1, 1),
+    ]}
+    report = walk_forward_backtest(payload)
+    diagnostics = report["dataset_diagnostics"]
+
+    assert diagnostics["raw_records"] == 2
+    assert diagnostics["valid_finished_matches"] == 2
+    assert diagnostics["invalid_records"] == 0
+    assert diagnostics["competition_count"] == 1
+    assert diagnostics["competitions"] == ["bl1:2026"]
+    assert diagnostics["distinct_team_count"] == 3
+    assert diagnostics["kickoff_range_utc"] == {
+        "first": "2026-08-01T15:00:00Z",
+        "last": "2026-08-02T15:00:00Z",
+    }
+    assert diagnostics["matches_without_update_timestamp"] == 1
+    assert diagnostics["update_timestamp_coverage"] == pytest.approx(0.5)
+
 def test_walk_forward_excludes_target_without_post_kickoff_result_timestamp():
     row = match(1, "2026-08-01T15:00:00Z", None, "H", "A", 2, 0)
     report = walk_forward_backtest({"data": [row]})

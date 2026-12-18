@@ -176,7 +176,27 @@ def walk_forward_backtest(
         raise ValueError("prior_goals must be a finite non-negative number")
 
     matches, invalid, duplicate_ids = _normalize(payload)
+    raw_records = len(payload["data"])
     matches.sort(key=lambda row: (row["kickoff"], row["match_id"]))
+    teams = {team for row in matches for team in (row["home_team"], row["away_team"])}
+    competitions = sorted({row["competition"] for row in matches})
+    dated_matches = [row["kickoff"] for row in matches]
+    no_update_timestamp = sum(row["recorded"] is None for row in matches)
+    dataset_diagnostics = {
+        "raw_records": raw_records,
+        "valid_finished_matches": len(matches),
+        "invalid_records": len(invalid),
+        "duplicate_match_ids": len(duplicate_ids),
+        "competition_count": len(competitions),
+        "competitions": competitions,
+        "distinct_team_count": len(teams),
+        "kickoff_range_utc": {
+            "first": min(dated_matches).isoformat().replace("+00:00", "Z") if dated_matches else None,
+            "last": max(dated_matches).isoformat().replace("+00:00", "Z") if dated_matches else None,
+        },
+        "matches_without_update_timestamp": no_update_timestamp,
+        "update_timestamp_coverage": (len(matches) - no_update_timestamp) / len(matches) if matches else None,
+    }
 
     model_values = {
         "1x2_brier": [], "1x2_log_loss": [],
@@ -192,8 +212,6 @@ def walk_forward_backtest(
     history_counts = []
     excluded_insufficient = 0
     excluded_invalid_outcome_timestamp = 0
-    no_update_timestamp = sum(row["recorded"] is None for row in matches)
-
     for target in matches:
         # A finished target must have a result-update timestamp at or after
         # kickoff; otherwise its score provenance is not safe to evaluate.
@@ -283,6 +301,7 @@ def walk_forward_backtest(
         "invalid_records": invalid,
         "duplicate_match_ids": duplicate_ids,
         "history_rows_without_update_timestamp": no_update_timestamp,
+        "dataset_diagnostics": dataset_diagnostics,
         "metric_sample_counts": {key: len(values) for key, values in model_values.items()},
         "metrics": model_metrics if count else None,
         "baseline_metrics": baseline_metrics if count else None,
