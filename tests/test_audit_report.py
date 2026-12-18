@@ -83,6 +83,12 @@ def test_report_includes_calibration_and_model_segments(tmp_path):
         ('cal','2099-01-03T00:00:00Z',2,1,'Official','https://official.example/result')""")
     report = build_report(path)
     assert report["calibration"]["btts_yes"][0]["count"] == 1
+    assert report["baseline_calibration"]["btts_yes"][0]["count"] == 1
+    assert report["baseline_calibration"]["over_2_5"][0]["count"] == 1
+    comparison = report["calibration_comparison"]["over_2_5"]
+    assert comparison["model_gap"] is not None
+    assert comparison["baseline_gap"] is not None
+    assert comparison["model_better_calibrated"] in (True, False)
     assert report["segments"]["competition"]["League A"]["scored_forecasts_1x2"] == 1
     assert report["segments"]["model_version"]["model-a"]["1x2_brier"] is not None
 
