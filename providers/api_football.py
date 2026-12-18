@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import json
 import os
-import time
 from datetime import datetime, timezone
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
@@ -31,6 +30,8 @@ class ApiFootballClient:
         api_key: str | None = None,
         database_path: str | None = None,
         daily_request_limit: int | None = None,
+        clock=None,
+        sleeper=None,
     ):
         self.api_key = api_key or os.getenv("API_FOOTBALL_KEY")
         if not self.api_key:
@@ -44,17 +45,15 @@ class ApiFootballClient:
             self._budget = DailyRequestBudget(
                 database_path or os.getenv("LEGENDARY_DB", "legendary.sqlite3"),
                 configured_limit,
+                clock=clock,
+                sleeper=sleeper,
             )
         except (ValueError, TypeError) as exc:
             raise ProviderError(
                 "API_FOOTBALL_DAILY_REQUEST_LIMIT must be an integer between 1 and 100."
             ) from exc
-        self._last_request = 0.0
 
     def get(self, endpoint: str, params: dict) -> dict:
-        elapsed = time.monotonic() - self._last_request
-        if elapsed < 6.2:
-            time.sleep(6.2 - elapsed)
         try:
             self._budget.reserve()
         except RequestBudgetError as exc:
@@ -63,8 +62,6 @@ class ApiFootballClient:
         query = urlencode(params)
         url = f"{BASE_URL}/{endpoint.lstrip('/')}?{query}"
         request = Request(url, headers={"x-apisports-key": self.api_key})
-        # Enforce the per-client 10-requests/minute spacing even after failures.
-        self._last_request = time.monotonic()
         try:
             with urlopen(request, timeout=25) as response:
                 body = json.loads(response.read().decode("utf-8"))
