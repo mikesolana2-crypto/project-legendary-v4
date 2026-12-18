@@ -89,6 +89,7 @@ def run(database_path: str, fixture_days: int = 3, max_forecasts: int = 20) -> d
         "outcomes_recorded": 0,
         "still_pending": 0,
         "identity_mismatches": 0,
+        "budget_exhausted": False,
     }
     if outcome_slots:
         outcomes = sync_outcomes(database_path, client, max_checks=outcome_slots)
