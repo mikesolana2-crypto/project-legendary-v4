@@ -279,18 +279,25 @@ function renderAudit(a){
  }
  const metrics=Object.entries(a.metrics).map(([k,v])=>{
   const count=(a.metric_sample_counts||{})[k]??0;
+  const baseline=(a.baseline_metrics||{})[k];
+  const delta=(a.model_minus_baseline||{})[k];
   return '<div class="auditmetric"><span>'+esc(k.replaceAll("_"," "))
    +' <small>(n='+esc(count)+')</small></span><strong>'
-   +(v===null?'N/A':Number(v).toFixed(4))+'</strong></div>';
+   +(v===null?'N/A':Number(v).toFixed(4))+'</strong></div>'
+   +'<div class="muted">Historical baseline: '+(baseline==null?'N/A':Number(baseline).toFixed(4))
+   +' · model minus baseline: '+(delta==null?'N/A':Number(delta).toFixed(4))+'</div>';
  }).join("");
+ const history=a.baseline_history_matches||{};
  const calibration=Object.entries(a.calibration||{}).map(([name,bins])=>
   '<div class="calibration"><strong>'+esc(name.replaceAll("_"," "))+' calibration</strong>'
   +bins.map(b=>' <br>n='+esc(b.count)+' · predicted '+Number(b.mean_predicted).toFixed(2)
    +' · observed '+Number(b.observed_frequency).toFixed(2)).join("")+'</div>').join("");
  el.innerHTML='<div class="muted">Eligible forecasts: '+esc(a.eligible_forecasts)
   +' · 1X2 scored: '+esc(a.scored_forecasts_1x2??0)
-  +' · superseded excluded: '+esc(excluded)+'</div>'+metrics+calibration
-  +'<div class="calibration">'+esc(a.sample_warning||a.interpretation||"Metrics are descriptive only.")+'</div>';
+  +' · superseded excluded: '+esc(excluded)
+  +' · prior competition matches: '+esc(history.min??0)+'–'+esc(history.max??0)+'</div>'
+  +metrics+'<div class="calibration">'+esc(a.baseline_method||"Baseline uses historical results only.")+'</div>'
+  +calibration+'<div class="calibration">'+esc(a.sample_warning||a.interpretation||"Metrics are descriptive only.")+'</div>';
 }
 async function load(){
  const status=document.getElementById("status"),error=document.getElementById("error");status.textContent="SYNCING";error.textContent="";
