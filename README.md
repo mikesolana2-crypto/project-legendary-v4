@@ -114,6 +114,7 @@ The audit report is available at `GET /api/audit`. It reports Brier score and lo
 - `GET /api/health` — health status
 - `GET /api/dashboard` — verified fixtures, forecasts and unverified review queue
 - `POST /api/fixtures/{fixture_id}/verify` — submit the official source name and HTTPS URL after manually confirming a fixture
+- `POST /api/fixtures/{fixture_id}/outcome` — record a completed score with an official HTTPS result source after full-time
 - `GET /api/audit` — forecast performance report
 - `GET /api/provider-usage` — authenticated current UTC-day API request count and remaining allowance
 
