@@ -295,6 +295,7 @@ function renderAudit(a){
  el.innerHTML='<div class="muted">Eligible forecasts: '+esc(a.eligible_forecasts)
   +' · 1X2 scored: '+esc(a.scored_forecasts_1x2??0)
   +' · superseded excluded: '+esc(excluded)
+  +' · earlier revisions excluded: '+esc(a.excluded_earlier_forecasts||0)
   +' · prior competition matches: '+esc(history.min??0)+'–'+esc(history.max??0)+'</div>'
   +metrics+'<div class="calibration">'+esc(a.baseline_method||"Baseline uses historical results only.")+'</div>'
   +calibration+'<div class="calibration">'+esc(a.sample_warning||a.interpretation||"Metrics are descriptive only.")+'</div>';
