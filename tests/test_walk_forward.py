@@ -108,3 +108,11 @@ def test_backtest_runner_loads_matching_staged_snapshot(tmp_path):
     assert report["source"]["provider"] == "OpenLigaDB"
     assert report["source"]["snapshot_id"] == 1
     assert report["eligible_forecasts"] == 0
+
+
+def test_walk_forward_excludes_target_without_post_kickoff_result_timestamp():
+    row = match(1, "2026-08-01T15:00:00Z", None, "H", "A", 2, 0)
+    report = walk_forward_backtest({"data": [row]})
+    assert report["eligible_forecasts"] == 0
+    assert report["excluded_invalid_outcome_timestamp"] == 1
+    assert report["history_rows_without_update_timestamp"] == 1

@@ -72,8 +72,10 @@ After staging a full season, run the expanding-window historical replay:
 python -m audit.openligadb_backtest bl1 2026 --database openligadb-staging.sqlite3
 ```
 
-The backtest uses only same-competition matches with both kickoff and
-`lastUpdateDateTime` strictly before each target kickoff. It estimates venue-
+The backtest requires each target result to have a valid
+`lastUpdateDateTime` at or after kickoff. Its historical features use only
+same-competition matches with both kickoff and `lastUpdateDateTime` strictly
+before each target kickoff. It estimates venue-
 specific team goal rates with shrinkage and compares them against a historical
 frequency baseline. Matches lacking sufficient earlier home/away team history
 are excluded. The report includes exclusion counts and sample warnings. Because
