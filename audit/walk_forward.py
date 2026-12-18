@@ -175,8 +175,8 @@ def walk_forward_backtest(
     if not math.isfinite(prior_goals) or prior_goals < 0:
         raise ValueError("prior_goals must be a finite non-negative number")
 
-    raw_records = len(payload["data"])
     matches, invalid, duplicate_ids = _normalize(payload)
+    raw_records = len(payload["data"])
     matches.sort(key=lambda row: (row["kickoff"], row["match_id"]))
     teams = {team for row in matches for team in (row["home_team"], row["away_team"])}
     competitions = sorted({row["competition"] for row in matches})
