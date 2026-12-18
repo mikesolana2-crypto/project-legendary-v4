@@ -48,7 +48,7 @@ jobs:
           import re
           if not re.fullmatch(r"[A-Za-z0-9_-]{2,16}", os.environ["LEAGUE"]):
               raise SystemExit("Invalid league shortcut")
-          if not re.fullmatch(r"\\d{4}", os.environ["SEASON"]):
+          if not re.fullmatch(r"\d{4}", os.environ["SEASON"]):
               raise SystemExit("Season must be a four-digit starting year")
           PY
 
