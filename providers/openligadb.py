@@ -46,7 +46,7 @@ class OpenLigaDBClient:
             raise OpenLigaDBError(
                 f"OpenLigaDB request failed: {type(exc).__name__}"
             ) from exc
-        if not isinstance(payload, (dict, list)):
+        if not isinstance(payload, (dict, list, str)):
             raise OpenLigaDBError("OpenLigaDB returned an invalid response.")
         return payload
 
