@@ -22,7 +22,8 @@ def backtest_csv(report: dict) -> str:
         "evaluation_type", "input_finished_matches", "eligible_forecasts",
         "excluded_insufficient_team_history", "excluded_invalid_outcome_timestamp",
         "history_rows_without_update_timestamp", "model_method", "baseline_method",
-        "warning", "sample_warning", "data_quality_warnings",
+        "warning", "sample_warning", "data_quality_warnings", "dataset_diagnostics",
+        "metric_sample_counts", "prior_history_matches",
     ):
         value = report.get(key)
         if isinstance(value, (dict, list)):
