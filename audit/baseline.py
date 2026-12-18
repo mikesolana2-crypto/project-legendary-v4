@@ -28,6 +28,8 @@ def probabilities_from_history(
     home = draw = away = over = btts = 0
     for row in prior:
         hg, ag = row["home_goals"], row["away_goals"]
+        if type(hg) is not int or hg < 0 or type(ag) is not int or ag < 0:
+            continue
         if hg > ag:
             home += 1
         elif hg == ag:
