@@ -13,6 +13,28 @@ def _finite_number(value) -> bool:
             and math.isfinite(value))
 
 
+
+def _calibration_gaps(calibration: dict) -> dict:
+    """Compute sample-weighted ten-bin absolute calibration gaps."""
+    result = {}
+    for source in ("model", "baseline"):
+        result[source] = {}
+        for market, bins in (calibration.get(source) or {}).items():
+            weighted_gap = 0.0
+            sample_count = 0
+            for item in bins:
+                count = item.get("count", 0)
+                gap = item.get("absolute_gap")
+                if type(count) is not int or count < 0 or not _finite_number(gap):
+                    continue
+                weighted_gap += float(gap) * count
+                sample_count += count
+            result[source][market] = {
+                "weighted_absolute_gap": weighted_gap / sample_count if sample_count else None,
+                "sample_count": sample_count,
+            }
+    return result
+
 def summarize_reports(reports: list[dict]) -> dict:
     if not isinstance(reports, list) or not reports:
         raise ValueError("at least one report is required")
@@ -60,6 +82,7 @@ def summarize_reports(reports: list[dict]) -> dict:
             "model_minus_baseline": report.get("model_minus_baseline") or {},
             "data_quality_warnings": report.get("data_quality_warnings") or [],
             "sample_warning": report.get("sample_warning"),
+            "calibration_summary": _calibration_gaps(report.get("calibration_bins") or {}),
         }
         seasons.append(season_row)
 
@@ -121,6 +144,30 @@ def summarize_reports(reports: list[dict]) -> dict:
             for market, values in markets.items()
         }
 
+    calibration_comparison = {}
+    for market in sorted(set(calibration_summary["model"]) | set(calibration_summary["baseline"])):
+        model_gap = calibration_summary["model"].get(market, {}).get("weighted_absolute_gap")
+        baseline_gap = calibration_summary["baseline"].get(market, {}).get("weighted_absolute_gap")
+        calibration_comparison[market] = {
+            "model_gap": model_gap,
+            "baseline_gap": baseline_gap,
+            "model_minus_baseline_gap": (
+                model_gap - baseline_gap
+                if model_gap is not None and baseline_gap is not None else None
+            ),
+            "model_better_calibrated": (
+                model_gap < baseline_gap
+                if model_gap is not None and baseline_gap is not None else None
+            ),
+        }
+
+    calibration_warnings = [
+        f"{market}: model calibration gap is worse than baseline "
+        f"({values['model_gap']:.4f} vs {values['baseline_gap']:.4f})."
+        for market, values in calibration_comparison.items()
+        if values["model_better_calibrated"] is False
+    ]
+
     return {
         "evaluation_type": "sample_weighted_multi_season_summary",
         "season_count": len(seasons),
@@ -131,6 +178,8 @@ def summarize_reports(reports: list[dict]) -> dict:
         "baseline_metrics": aggregate_baseline,
         "model_minus_baseline": aggregate_delta,
         "calibration_summary": calibration_summary,
+        "calibration_comparison": calibration_comparison,
+        "calibration_warnings": calibration_warnings,
         "data_quality_warnings": sorted(set(warnings)),
         "interpretation": (
             "Metrics are sample-weighted across the supplied season reports. "
@@ -162,6 +211,13 @@ def summary_csv(summary: dict) -> str:
             writer.writerow({"section": "calibration", "source": source,
                              "metric": market, "value": values["weighted_absolute_gap"],
                              "sample_count": values["sample_count"]})
+    for market, values in (summary.get("calibration_comparison") or {}).items():
+        writer.writerow({"section": "calibration_comparison", "metric": market,
+                         "source": "model_minus_baseline_gap",
+                         "value": values["model_minus_baseline_gap"],
+                         "sample_count": (summary.get("calibration_summary", {})
+                                          .get("model", {}).get(market, {})
+                                          .get("sample_count"))})
     for season in summary.get("seasons", []):
         writer.writerow({"section": "season", "season": season["season"],
                          "metric": "eligible_forecasts",
@@ -171,6 +227,13 @@ def summary_csv(summary: dict) -> str:
             for metric, value in (season.get(field) or {}).items():
                 writer.writerow({"section": "season_metric", "season": season["season"],
                                  "source": source, "metric": metric, "value": value})
+        for market, sources in (season.get("calibration_summary") or {}).items():
+            model_gap = sources.get("model", {}).get("weighted_absolute_gap")
+            baseline_gap = sources.get("baseline", {}).get("weighted_absolute_gap")
+            writer.writerow({"section": "season_calibration", "season": season["season"],
+                             "metric": market,
+                             "value": (model_gap - baseline_gap
+                                       if model_gap is not None and baseline_gap is not None else None)})
     return output.getvalue()
 
 
