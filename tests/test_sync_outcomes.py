@@ -58,6 +58,7 @@ def test_sync_records_score_only_for_exact_fixture_identity(tmp_path):
         "outcomes_recorded": 1,
         "still_pending": 0,
         "identity_mismatches": 0,
+        "budget_exhausted": False,
     }
     assert client.requested_ids == [123]
     with sqlite3.connect(path) as db:

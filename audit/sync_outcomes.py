@@ -13,7 +13,7 @@ from datetime import datetime, timedelta, timezone
 
 from audit.record_outcome import record
 from database.storage import initialize
-from providers.api_football import ApiFootballClient
+from providers.api_football import ApiFootballClient, ProviderError
 
 FINAL_STATUSES = {"FT", "AET", "PEN"}
 
@@ -55,11 +55,17 @@ def _provider_fixture_matches(item: dict, provider_id: int, kickoff_text: str,
     return stored_kickoff.astimezone(timezone.utc) == returned_kickoff.astimezone(timezone.utc)
 
 
-def sync(database_path: str, client: ApiFootballClient | None = None) -> dict:
+def sync(
+    database_path: str,
+    client: ApiFootballClient | None = None,
+    max_checks: int = 40,
+) -> dict:
+    if type(max_checks) is not int or not 0 <= max_checks <= 40:
+        raise ValueError("max_checks must be an integer between 0 and 40")
     initialize(database_path)
     client = client or ApiFootballClient(database_path=database_path)
     now = datetime.now(timezone.utc)
-    recent_cutoff = (now - timedelta(days=7)).isoformat().replace('+00:00', 'Z')
+    recent_cutoff = (now - timedelta(days=7)).isoformat().replace("+00:00", "Z")
     with sqlite3.connect(database_path) as db:
         rows = db.execute(
             """SELECT f.id, f.kickoff_utc, m.home_team_id, m.away_team_id
@@ -68,11 +74,12 @@ def sync(database_path: str, client: ApiFootballClient | None = None) -> dict:
                LEFT JOIN outcomes o ON o.fixture_id=f.id
                WHERE f.verification_status='verified' AND o.fixture_id IS NULL
                  AND f.kickoff_utc >= ?
-               ORDER BY f.kickoff_utc LIMIT 40""",
-            (recent_cutoff,)
+               ORDER BY f.kickoff_utc LIMIT ?""",
+            (recent_cutoff, max_checks),
         ).fetchall()
 
     checked = recorded = pending = identity_mismatches = 0
+    budget_exhausted = False
     for fixture_id, kickoff_text, home_team_id, away_team_id in rows:
         kickoff = datetime.fromisoformat(kickoff_text.replace("Z", "+00:00"))
         if kickoff > now:
@@ -81,7 +88,13 @@ def sync(database_path: str, client: ApiFootballClient | None = None) -> dict:
             provider_id = int(fixture_id.removeprefix("apifootball-"))
         except ValueError:
             continue
-        payload = client.fixture_by_id(provider_id)
+        try:
+            payload = client.fixture_by_id(provider_id)
+        except ProviderError as exc:
+            if "daily request limit reached" in str(exc):
+                budget_exhausted = True
+                break
+            raise
         checked += 1
         items = payload.get("response") if isinstance(payload, dict) else None
         if not isinstance(items, list) or len(items) != 1 or not _provider_fixture_matches(
@@ -111,6 +124,7 @@ def sync(database_path: str, client: ApiFootballClient | None = None) -> dict:
         "outcomes_recorded": recorded,
         "still_pending": pending,
         "identity_mismatches": identity_mismatches,
+        "budget_exhausted": budget_exhausted,
     }
 
 
