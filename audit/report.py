@@ -9,6 +9,8 @@ from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 
+from audit.baseline import probabilities_from_history
+
 
 def _aware(value: str) -> datetime:
     parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
@@ -60,6 +62,26 @@ def build_report(database_path: str = "legendary.sqlite3") -> dict:
             JOIN outcomes o ON o.fixture_id = f.id
             WHERE f.verification_status = 'verified'
         """).fetchall()
+        history_rows = db.execute("""
+            SELECT f.competition, f.kickoff_utc, o.recorded_at_utc,
+                   o.home_goals, o.away_goals
+            FROM outcomes o
+            JOIN fixtures f ON f.id = o.fixture_id
+            WHERE f.verification_status = 'verified'
+        """).fetchall()
+
+    history = []
+    for competition_name, history_kickoff, history_recorded, history_hg, history_ag in history_rows:
+        try:
+            history.append({
+                "competition": competition_name,
+                "kickoff": _aware(history_kickoff),
+                "recorded": _aware(history_recorded),
+                "home_goals": history_hg,
+                "away_goals": history_ag,
+            })
+        except (TypeError, ValueError, AttributeError):
+            continue
 
     eligible = []
     excluded_post_kickoff = 0
@@ -101,7 +123,7 @@ def build_report(database_path: str = "legendary.sqlite3") -> dict:
         except (TypeError, ValueError):
             excluded_invalid_snapshot += 1
             continue
-        eligible.append((hg, ag, probabilities, competition, model_version))
+        eligible.append((hg, ag, probabilities, competition, model_version, kickoff_at))
 
     excluded_total = (excluded_post_kickoff + excluded_invalid_snapshot
                       + excluded_pre_kickoff_outcome + excluded_invalid_score
@@ -119,6 +141,9 @@ def build_report(database_path: str = "legendary.sqlite3") -> dict:
             "metric_sample_counts": {key: 0 for key in ("1x2_brier", "1x2_log_loss", "over_2_5_brier", "over_2_5_log_loss", "btts_brier", "btts_log_loss")},
             "message": "No eligible pre-kickoff forecasts with valid snapshots and recorded outcomes yet.",
             "metrics": None,
+            "baseline_metrics": None,
+            "model_minus_baseline": None,
+            "baseline_history_matches": {"min": 0, "max": 0, "mean": 0.0},
             "calibration": None,
             "segments": {"competition": {}, "model_version": {}},
         }
@@ -128,6 +153,8 @@ def build_report(database_path: str = "legendary.sqlite3") -> dict:
         "over_2_5_brier": [], "over_2_5_log_loss": [],
         "btts_brier": [], "btts_log_loss": [],
     }
+    baseline_values = {key: [] for key in metric_values}
+    baseline_history_counts = []
     calibration_pairs: dict[str, list[tuple[float, bool]]] = defaultdict(list)
     segment_values: dict[str, dict[str, list[float]]] = {
         "competition": defaultdict(lambda: defaultdict(list)),
@@ -136,8 +163,11 @@ def build_report(database_path: str = "legendary.sqlite3") -> dict:
     scored_1x2 = 0
     invalid_probability_values = 0
 
-    for hg, ag, p, competition, model_version in eligible:
+    for hg, ag, p, competition, model_version, kickoff_at in eligible:
         outcome = 0 if hg > ag else 1 if hg == ag else 2
+        baseline = probabilities_from_history(history, competition, kickoff_at)
+        baseline_history_counts.append(baseline["history_matches"])
+        baseline_vector = [baseline[k] for k in ("home_win", "draw", "away_win")]
         try:
             vector = [_probability(p[k]) for k in ("home_win", "draw", "away_win")]
         except (KeyError, TypeError, ValueError):
@@ -150,6 +180,11 @@ def build_report(database_path: str = "legendary.sqlite3") -> dict:
             loss = -math.log(max(1e-15, vector[outcome]))
             metric_values["1x2_brier"].append(brier)
             metric_values["1x2_log_loss"].append(loss)
+            baseline_values["1x2_brier"].append(sum(
+                (value - (1.0 if index == outcome else 0.0)) ** 2
+                for index, value in enumerate(baseline_vector)
+            ) / 3)
+            baseline_values["1x2_log_loss"].append(-math.log(baseline_vector[outcome]))
             scored_1x2 += 1
             segment_values["competition"][competition]["1x2_brier"].append(brier)
             segment_values["model_version"][model_version]["1x2_brier"].append(brier)
@@ -168,6 +203,11 @@ def build_report(database_path: str = "legendary.sqlite3") -> dict:
             metric_values["over_2_5_log_loss"].append(
                 -math.log(max(1e-15, over_probability if actual_over else 1 - over_probability))
             )
+            baseline_over = baseline["over_2_5"]
+            baseline_values["over_2_5_brier"].append((baseline_over - float(actual_over)) ** 2)
+            baseline_values["over_2_5_log_loss"].append(
+                -math.log(baseline_over if actual_over else 1 - baseline_over)
+            )
             calibration_pairs["over_2_5"].append((over_probability, actual_over))
         else:
             invalid_probability_values += 1
@@ -182,6 +222,11 @@ def build_report(database_path: str = "legendary.sqlite3") -> dict:
             metric_values["btts_log_loss"].append(
                 -math.log(max(1e-15, btts_probability if actual_btts else 1 - btts_probability))
             )
+            baseline_btts = baseline["btts_yes"]
+            baseline_values["btts_brier"].append((baseline_btts - float(actual_btts)) ** 2)
+            baseline_values["btts_log_loss"].append(
+                -math.log(baseline_btts if actual_btts else 1 - baseline_btts)
+            )
             calibration_pairs["btts_yes"].append((btts_probability, actual_btts))
         else:
             invalid_probability_values += 1
@@ -189,6 +234,15 @@ def build_report(database_path: str = "legendary.sqlite3") -> dict:
     metrics = {
         key: (sum(values) / len(values) if values else None)
         for key, values in metric_values.items()
+    }
+    baseline_metrics = {
+        key: (sum(values) / len(values) if values else None)
+        for key, values in baseline_values.items()
+    }
+    model_minus_baseline = {
+        key: (metrics[key] - baseline_metrics[key]
+              if metrics[key] is not None and baseline_metrics[key] is not None else None)
+        for key in metric_values
     }
     segments = {}
     for dimension, groups in segment_values.items():
@@ -214,6 +268,15 @@ def build_report(database_path: str = "legendary.sqlite3") -> dict:
         "excluded_total": excluded_total,
         "metric_sample_counts": {key: len(values) for key, values in metric_values.items()},
         "metrics": metrics,
+        "baseline_metrics": baseline_metrics,
+        "model_minus_baseline": model_minus_baseline,
+        "baseline_history_matches": {
+            "min": min(baseline_history_counts, default=0),
+            "max": max(baseline_history_counts, default=0),
+            "mean": (sum(baseline_history_counts) / len(baseline_history_counts)
+                     if baseline_history_counts else 0.0),
+        },
+        "baseline_method": "Competition-only Laplace-smoothed historical frequencies, using only verified matches whose kickoff and result-recorded timestamps are both earlier than the forecast kickoff. No prior history uses neutral priors.",
         "calibration": {key: _calibration_bins(values) for key, values in calibration_pairs.items()},
         "segments": segments,
         "interpretation": "Lower Brier score and log loss are better. Calibration bins compare mean predicted probability with observed frequency. Samples below 30 forecasts are especially noisy and should be treated as preliminary; even larger samples do not establish betting value.",
