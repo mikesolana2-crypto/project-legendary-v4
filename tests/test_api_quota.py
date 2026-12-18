@@ -68,3 +68,21 @@ def test_api_client_stops_before_sending_request_over_limit(tmp_path, monkeypatc
 def test_daily_limit_must_not_exceed_free_tier_ceiling(tmp_path, limit):
     with pytest.raises(ValueError):
         DailyRequestBudget(str(tmp_path / "budget.db"), limit)
+
+
+
+def test_usage_reports_current_day_and_next_reset(tmp_path):
+    path = str(tmp_path / "usage.db")
+    clock_value = datetime(2026, 12, 18, 19, 30, tzinfo=timezone.utc)
+    budget = DailyRequestBudget(path, 10, clock=lambda: clock_value)
+    assert budget.usage() == {
+        "date_utc": "2026-12-18",
+        "requests_used": 0,
+        "daily_limit": 10,
+        "requests_remaining": 10,
+        "resets_at_utc": "2026-12-19T00:00:00Z",
+    }
+    budget.reserve()
+    usage = budget.usage()
+    assert usage["requests_used"] == 1
+    assert usage["requests_remaining"] == 9
