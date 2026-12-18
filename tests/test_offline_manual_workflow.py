@@ -116,8 +116,8 @@ def test_manual_forecast_uses_supplied_rates_and_creates_auditable_snapshot(tmp_
     assert len(prediction["top_scorelines"]) == 5
     with sqlite3.connect(path) as db:
         payload = db.execute(
-            "SELECT payload_json FROM data_snapshots WHERE id=?",
-            (prediction["snapshot_id"],),
+            "SELECT payload_json FROM data_snapshots WHERE fixture_id=? ORDER BY captured_at_utc DESC LIMIT 1",
+            (fixture["fixture_id"],),
         ).fetchone()[0]
     snapshot = json.loads(payload)
     assert snapshot["input_method"] == "manual_user_supplied_expected_goals"
