@@ -150,6 +150,8 @@ A Dockerfile is included. A production host must provide a persistent writable v
 - [x] Collect venue-specific team goal statistics and derive transparent expected-goal estimates from verified pre-match inputs.
 - [x] Cache dated team statistics with capture provenance; add a standalone recent-form aggregator.
 - [x] Include local match-level form in forecast snapshots (descriptive only; probability integration requires separate validation).
+- [x] Run a separate Bundesliga 2025/26 holdout evaluation (288 eligible forecasts); see [the OpenLigaDB evaluation](OPENLIGADB_EVALUATION.md).
+- [ ] Investigate the Over 2.5 scoring and calibration regression found in the 2025/26 holdout.
 - [ ] Add xG/xGA where competition coverage supports it, injuries and confirmed lineups.
 - [x] Add automated result synchronization for completed API-Football fixtures.
 - [x] Add probability calibration bins and model/competition-segment audit metrics.
