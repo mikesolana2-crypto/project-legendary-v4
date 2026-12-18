@@ -41,9 +41,13 @@ def _initialize(database_path: str) -> None:
 def stage(database_path: str, league_shortcut: str, season: int | str,
           group_order_id: int | None = None,
           client: OpenLigaDBClient | None = None) -> dict:
-    """Fetch only when the provider's last-change marker differs from local cache."""
+    """Stage a season snapshot, or cache one matchday using its change marker.
+
+    OpenLigaDB's getlastchangedate endpoint requires a groupOrderId. For a
+    full-season request there is no season-wide marker, so fetch the season
+    endpoint directly and use its retrieval timestamp as snapshot identity.
+    """
     client = client or OpenLigaDBClient()
-    # Reuse the client's parameter validation before making any request.
     league = client._league(league_shortcut)
     season_value = client._season(season)
     if group_order_id is not None and (
@@ -53,27 +57,39 @@ def stage(database_path: str, league_shortcut: str, season: int | str,
 
     _initialize(database_path)
     group_key = str(group_order_id) if group_order_id is not None else ""
-    with sqlite3.connect(database_path) as db:
-        existing = db.execute("""
-            SELECT id, last_changed, content_sha256, validation_json
-            FROM openligadb_snapshots
-            WHERE league_shortcut=? AND season=? AND group_key=?
-            ORDER BY retrieved_at_utc DESC, id DESC LIMIT 1
-        """, (league, int(season_value), group_key)).fetchone()
 
-    changed = client.last_changed(league, int(season_value), group_order_id)
-    last_changed = changed["last_changed"]
-    if existing and existing[1] == last_changed:
-        return {
-            "status": "unchanged",
-            "snapshot_id": existing[0],
-            "last_changed": last_changed,
-            "content_sha256": existing[2],
-            "validation": json.loads(existing[3]),
-            "full_fetch_performed": False,
-        }
+    if group_order_id is None:
+        # The provider exposes last-change dates per matchday only. Avoid
+        # calling that endpoint without a group (which returns HTTP 404).
+        payload = client.matches(league, int(season_value))
+        last_changed = payload.get("source", {}).get("retrieved_at_utc")
+        if not isinstance(last_changed, str) or not last_changed:
+            raise ValueError("season_snapshot_missing_retrieval_timestamp")
+        full_fetch_performed = True
+        existing = None
+    else:
+        with sqlite3.connect(database_path) as db:
+            existing = db.execute("""
+                SELECT id, last_changed, content_sha256, validation_json
+                FROM openligadb_snapshots
+                WHERE league_shortcut=? AND season=? AND group_key=?
+                ORDER BY retrieved_at_utc DESC, id DESC LIMIT 1
+            """, (league, int(season_value), group_key)).fetchone()
 
-    payload = client.matches(league, int(season_value), group_order_id)
+        changed = client.last_changed(league, int(season_value), group_order_id)
+        last_changed = changed["last_changed"]
+        if existing and existing[1] == last_changed:
+            return {
+                "status": "unchanged",
+                "snapshot_id": existing[0],
+                "last_changed": last_changed,
+                "content_sha256": existing[2],
+                "validation": json.loads(existing[3]),
+                "full_fetch_performed": False,
+            }
+        payload = client.matches(league, int(season_value), group_order_id)
+        full_fetch_performed = True
+
     validation = validate_matches(payload)
     payload_text = json.dumps(payload, sort_keys=True, separators=(",", ":"), allow_nan=False)
     validation_text = json.dumps(validation, sort_keys=True, separators=(",", ":"), allow_nan=False)
@@ -106,7 +122,7 @@ def stage(database_path: str, league_shortcut: str, season: int | str,
         "last_changed": last_changed,
         "content_sha256": digest,
         "validation": validation,
-        "full_fetch_performed": True,
+        "full_fetch_performed": full_fetch_performed,
     }
 
 
