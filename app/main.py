@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 
 from providers.verify_fixture import verify as verify_fixture_record
+from providers.request_budget import DailyRequestBudget, RequestBudgetError
 
 from audit.report import build_report
 from audit.cross_provider import build_cross_provider_report
@@ -134,6 +135,15 @@ def dashboard():
 @app.get("/api/audit", dependencies=[Depends(require_dashboard_auth)])
 def audit():
     return build_report(DB_PATH)
+
+
+@app.get("/api/provider-usage", dependencies=[Depends(require_dashboard_auth)])
+def provider_usage():
+    try:
+        limit = int(os.getenv("API_FOOTBALL_DAILY_REQUEST_LIMIT", "100"))
+        return DailyRequestBudget(DB_PATH, limit).usage()
+    except (ValueError, RequestBudgetError) as exc:
+        raise HTTPException(status_code=503, detail="Provider request usage is unavailable.") from exc
 
 
 @app.get("/api/cross-provider", dependencies=[Depends(require_dashboard_auth)])

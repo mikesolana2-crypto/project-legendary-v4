@@ -115,6 +115,7 @@ The audit report is available at `GET /api/audit`. It reports Brier score and lo
 - `GET /api/dashboard` — verified fixtures, forecasts and unverified review queue
 - `POST /api/fixtures/{fixture_id}/verify` — submit the official source name and HTTPS URL after manually confirming a fixture
 - `GET /api/audit` — forecast performance report
+- `GET /api/provider-usage` — authenticated current UTC-day API request count and remaining allowance
 
 Set `DASHBOARD_USERNAME` and `DASHBOARD_PASSWORD` to enable HTTP Basic authentication. Set `ENABLE_DAILY_RESEARCH=true` to activate the in-process 02:15 UTC scheduler; it remains disabled unless explicitly enabled and an API key is present. In production, set `APP_ENV=production`; the app refuses dashboard access if credentials are missing. Keep credentials in the hosting provider's secret manager, never in Git.
 

@@ -20,13 +20,14 @@ h1{font-size:clamp(34px,6vw,58px);line-height:1.02;letter-spacing:-.055em;margin
 .notice{display:flex;gap:12px;align-items:flex-start;padding:14px 16px;border:1px solid #49385f;background:#171222cc;border-radius:15px;color:#c9bdd9;font-size:12px;line-height:1.55;margin:12px 0 22px}.notice strong{color:#e8d9ff}
 .toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:18px 0 14px}.toolbar input,.toolbar select,.field{background:#100d18;color:#eee7fa;border:1px solid #3b304a;border-radius:11px;padding:11px 12px;font:inherit;font-size:13px;min-width:0}.toolbar input{flex:1;min-width:190px}.toolbar select{min-width:155px}
 button{cursor:pointer;border:1px solid #7655ad;background:linear-gradient(135deg,#8c62ce,#6840a8);color:white;border-radius:11px;padding:11px 15px;font-weight:750;font-size:12px;box-shadow:0 6px 22px #754bb333}button:hover{filter:brightness(1.12)}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #c4a3ff;outline-offset:2px}
-.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:14px 0 22px}.stat{padding:17px;border:1px solid #30263d;background:linear-gradient(145deg,#191424,#120f19);border-radius:16px;min-width:0}.statlabel{font-size:10px;color:#9388a4;letter-spacing:.13em;text-transform:uppercase;font-weight:800}.statvalue{font-size:27px;font-weight:800;letter-spacing:-.04em;margin-top:8px}.statfoot{font-size:11px;color:#847991;margin-top:3px}
+.stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin:14px 0 22px}.stat{padding:17px;border:1px solid #30263d;background:linear-gradient(145deg,#191424,#120f19);border-radius:16px;min-width:0}.statlabel{font-size:10px;color:#9388a4;letter-spacing:.13em;text-transform:uppercase;font-weight:800}.statvalue{font-size:27px;font-weight:800;letter-spacing:-.04em;margin-top:8px}.statfoot{font-size:11px;color:#847991;margin-top:3px}
 .sectionhead{display:flex;justify-content:space-between;align-items:end;gap:12px;margin:28px 0 12px}.sectionhead h2{font-size:18px;letter-spacing:-.02em;margin:0}.sectionhead p{font-size:11px;color:#847991;margin:5px 0 0}
 .panel{background:#13101b;border:1px solid #30263d;border-radius:17px;padding:17px;min-width:0}.queuehead{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}.count{font-size:11px;color:#bda6e3;background:#241a33;border:1px solid #4a3860;padding:5px 9px;border-radius:99px}
 .fixturelist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.fixture{border:1px solid #30283b;background:#171320;border-radius:14px;padding:14px;min-width:0}.fixturetop{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:11px}.league{font-size:10px;color:#aa98c4;font-weight:750;letter-spacing:.06em;text-transform:uppercase;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tag{font-size:9px;border:1px solid #57466c;color:#c5b1e2;border-radius:99px;padding:4px 7px;white-space:nowrap}.teams{font-weight:780;font-size:15px;line-height:1.35;overflow-wrap:anywhere}.meta{color:#8f859d;font-size:11px;margin-top:7px;line-height:1.5}.verifyform{border-top:1px solid #30283b;margin-top:12px;padding-top:12px;display:grid;gap:8px}.verifyform label{font-size:10px;color:#a99db8}.verifyform input{display:block;width:100%;margin-top:5px;background:#0e0b14;border:1px solid #3b304a;border-radius:9px;padding:9px;color:#eee7fa;font:inherit;font-size:12px}.verifyform button{justify-self:start;padding:9px 11px}
 .empty{padding:24px;text-align:center;color:#91869e;font-size:12px;border:1px dashed #3b304a;border-radius:12px;grid-column:1/-1}.lowergrid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.prediction{padding:12px 0;border-bottom:1px solid #2b2435}.prediction:last-child{border:0}.prediction pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#c3b3dc;font-size:10px;line-height:1.5}.auditmetric{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #2b2435;font-size:12px}.auditmetric strong{color:#d9c7f5}.calibration{font-size:11px;color:#a99db8;line-height:1.7;margin-top:12px}
 #error{color:#ffaaaa;font-size:12px;min-height:18px}.muted{color:#91869e;font-size:12px}.footer{color:#756b80;text-align:center;font-size:10px;margin-top:28px;letter-spacing:.06em}
-@media(max-width:760px){.shell{padding:18px 14px 40px}.hero{padding:36px 0 20px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.fixturelist{grid-template-columns:1fr}.lowergrid{grid-template-columns:1fr}}
+@media(max-width:900px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+ @media(max-width:760px){.shell{padding:18px 14px 40px}.hero{padding:36px 0 20px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.fixturelist{grid-template-columns:1fr}.lowergrid{grid-template-columns:1fr}}
 @media(min-width:1100px){.hero{padding-top:58px}}
 </style>
 </head>
@@ -47,6 +48,7 @@ button{cursor:pointer;border:1px solid #7655ad;background:linear-gradient(135deg
   <div class="stat"><div class="statlabel">Awaiting review</div><div class="statvalue" id="queueCount">—</div><div class="statfoot">Provider imports · unverified</div></div>
   <div class="stat"><div class="statlabel">Saved forecasts</div><div class="statvalue" id="forecastCount">—</div><div class="statfoot">Timestamped records</div></div>
   <div class="stat"><div class="statlabel">Scored forecasts</div><div class="statvalue" id="scoredCount">—</div><div class="statfoot">Eligible audit sample</div></div>
+  <div class="stat"><div class="statlabel">API requests today</div><div class="statvalue" id="apiUsage">—</div><div class="statfoot" id="apiUsageFoot">UTC daily allowance</div></div>
  </div>
  <div class="toolbar">
   <input id="search" type="search" placeholder="Search teams or competitions…" aria-label="Search fixtures">
@@ -141,8 +143,10 @@ function renderAudit(a){
 async function load(){
  const status=document.getElementById("status"),error=document.getElementById("error");status.textContent="SYNCING";error.textContent="";
  try{
-  const [r,ar,cr]=await Promise.all([fetch("/api/dashboard"),fetch("/api/audit"),fetch("/api/cross-provider")]);if(!r.ok||!ar.ok||!cr.ok)throw new Error("Dashboard request failed ("+r.status+"/"+ar.status+"/"+cr.status+")");
-  const [d,a,c]=await Promise.all([r.json(),ar.json(),cr.json()]);dashboardData=d;
+  const [r,ar,cr,ur]=await Promise.all([fetch("/api/dashboard"),fetch("/api/audit"),fetch("/api/cross-provider"),fetch("/api/provider-usage")]);if(!r.ok||!ar.ok||!cr.ok||!ur.ok)throw new Error("Dashboard request failed ("+r.status+"/"+ar.status+"/"+cr.status+"/"+ur.status+")");
+  const [d,a,c,u]=await Promise.all([r.json(),ar.json(),cr.json(),ur.json()]);dashboardData=d;
+  document.getElementById("apiUsage").textContent=u.requests_used+" / "+u.daily_limit;
+  document.getElementById("apiUsageFoot").textContent=u.requests_remaining+" remaining · resets 00:00 UTC";
   renderCrossProvider(c);
   document.getElementById("verifiedCount").textContent=d.fixtures.length;
   document.getElementById("queueCount").textContent=d.verification_queue.length;
