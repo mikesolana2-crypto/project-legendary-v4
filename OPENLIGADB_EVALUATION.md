@@ -97,3 +97,23 @@ observed event frequency, and absolute calibration gap. Compare the mean
 probability with the observed frequency; sparse bins are noisy and must not be
 treated as proof of calibration. These are aggregate diagnostics, not
 individual-match predictions or a substitute for a larger untouched test set.
+
+
+## Exporting backtest reports
+
+JSON remains the default output and is written to the terminal. To save a
+spreadsheet-friendly CSV containing summary counts, model/baseline metrics,
+source provenance, and calibration-bin rows:
+
+```bash
+python -m audit.openligadb_backtest bl1 2026 --database openligadb-staging.sqlite3 --format csv --output reports/bl1-2026.csv
+```
+
+To save the complete nested report as JSON instead:
+
+```bash
+python -m audit.openligadb_backtest bl1 2026 --database openligadb-staging.sqlite3 --output reports/bl1-2026.json
+```
+
+The exporter performs no network or database writes; it only reads the staged
+snapshot and writes the requested report file.
