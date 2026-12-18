@@ -207,6 +207,7 @@ def test_audit_excludes_superseded_forecasts_and_reports_metric_sample_counts(tm
              'https://official.example/f','2099-01-01T00:00:00Z','verified')""")
         for snapshot_id, prediction_id, status, created in (
             ("old-s", "old-p", "superseded", "2099-01-01T01:30:00Z"),
+            ("older-active-s", "older-active-p", "active", "2099-01-01T01:45:00Z"),
             ("new-s", "new-p", "active", "2099-01-01T02:00:00Z"),
         ):
             db.execute("""INSERT INTO data_snapshots VALUES
@@ -226,6 +227,7 @@ def test_audit_excludes_superseded_forecasts_and_reports_metric_sample_counts(tm
     assert report["eligible_forecasts"] == 1
     assert report["scored_forecasts_1x2"] == 1
     assert report["excluded_superseded_forecasts"] == 1
+    assert report["excluded_earlier_forecasts"] == 1
     assert report["metric_sample_counts"] == {
         "1x2_brier": 1, "1x2_log_loss": 1,
         "over_2_5_brier": 1, "over_2_5_log_loss": 1,
