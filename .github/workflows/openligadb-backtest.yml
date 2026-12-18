@@ -1,0 +1,79 @@
+name: OpenLigaDB historical backtest
+
+on:
+  workflow_dispatch:
+    inputs:
+      league:
+        description: "OpenLigaDB league shortcut (for example: bl1)"
+        required: true
+        default: "bl1"
+        type: string
+      season:
+        description: "Season starting year (for example: 2026 means 2026/27)"
+        required: true
+        default: "2026"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: openligadb-backtest-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  backtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PYTHONPATH: .
+      LEAGUE: ${{ inputs.league }}
+      SEASON: ${{ inputs.season }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install application dependencies
+        run: python -m pip install -r requirements.txt
+
+      - name: Validate inputs
+        run: |
+          python - <<'PY'
+          import os
+          import re
+          if not re.fullmatch(r"[A-Za-z0-9_-]{2,16}", os.environ["LEAGUE"]):
+              raise SystemExit("Invalid league shortcut")
+          if not re.fullmatch(r"\d{4}", os.environ["SEASON"]):
+              raise SystemExit("Season must be a four-digit starting year")
+          PY
+
+      - name: Stage free OpenLigaDB season snapshot
+        run: |
+          mkdir -p artifacts
+          python -m providers.openligadb_stage "$LEAGUE" "$SEASON" \
+            --database "artifacts/openligadb-${LEAGUE}-${SEASON}.sqlite3"
+
+      - name: Run walk-forward backtest (JSON)
+        run: |
+          python -m audit.openligadb_backtest "$LEAGUE" "$SEASON" \
+            --database "artifacts/openligadb-${LEAGUE}-${SEASON}.sqlite3" \
+            --format json --output "artifacts/backtest-${LEAGUE}-${SEASON}.json"
+
+      - name: Export diagnostics (CSV)
+        run: |
+          python -m audit.openligadb_backtest "$LEAGUE" "$SEASON" \
+            --database "artifacts/openligadb-${LEAGUE}-${SEASON}.sqlite3" \
+            --format csv --output "artifacts/backtest-${LEAGUE}-${SEASON}.csv"
+
+      - name: Upload snapshot and reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: openligadb-backtest-${{ inputs.league }}-${{ inputs.season }}
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 14
