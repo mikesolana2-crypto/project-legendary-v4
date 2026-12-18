@@ -119,6 +119,20 @@ function renderCrossProvider(report){
  const reviewHtml=reviewCases.length?reviewCases.slice(0,40).map(x=>'<div class="prediction"><div class="teams">'+esc(x.api_home_team||"Unknown home team")+' vs '+esc(x.api_away_team||"Unknown away team")+'</div><div class="meta"><strong>'+esc(x.match_status.toUpperCase())+'</strong> · API fixture '+esc(x.api_fixture_id)+' · OpenFoot candidates '+esc(x.openfoot_candidates)+'<br>Kickoff: '+esc(localKickoff(x.api_kickoff_utc||""))+'</div></div>').join(""):'<div class="muted">No ambiguous or unmatched API-Football rows.</div>';
  el.innerHTML='<div class="lowergrid"><div>'+summary+'</div><div>'+(rows||'<div class="muted">No matching fixtures found.</div>')+'</div></div><div class="sectionhead"><div><h2>Rows needing review</h2><p>Ambiguous matches are not auto-selected; unmatched rows have no candidate within the matching rule.</p></div></div><div>'+reviewHtml+'</div><div class="calibration">Read-only report · generated '+esc(report.generated_at_utc)+'<br>'+report.limitations.map(esc).join("<br>")+'</div>';
 }
+function forecastProvenanceMarkup(prediction){
+ const home=Number(prediction.home_lambda),away=Number(prediction.away_lambda);
+ const rates=Number.isFinite(home)&&Number.isFinite(away)
+  ? "Expected goals λ · Home "+home.toFixed(2)+" / Away "+away.toFixed(2)
+  : "Expected-goal rates unavailable";
+ const source=prediction.snapshot_source_name||"Source unavailable";
+ const captured=prediction.snapshot_captured_at_utc||"unknown";
+ const link=prediction.snapshot_source_url
+  ? '<a href="'+esc(prediction.snapshot_source_url)+'" target="_blank" rel="noopener noreferrer">Open source</a>'
+  : "Source link unavailable";
+ return '<div class="meta">'+esc(rates)+'<br>Evidence: '+esc(source)+' · captured '+esc(captured)
+  +' · '+link+'</div>';
+}
+
 function recentFormMarkup(prediction){
  const form=prediction.recent_form;
  if(!form||!form.home||!form.away)return "";
@@ -156,7 +170,7 @@ async function load(){
   select.innerHTML='<option value="">All competitions</option>'+leagues.map(x=>'<option value="'+esc(x)+'">'+esc(x)+'</option>').join("");
   if(leagues.includes(current))select.value=current;
   renderFixtures();
-  document.getElementById("predictions").innerHTML=d.predictions.length?d.predictions.map(p=>'<div class="prediction"><div class="teams">'+esc(p.home_team)+' vs '+esc(p.away_team)+'</div><div class="meta">Model '+esc(p.model_version)+' · '+esc(p.created_at_utc)+'</div>'+recentFormMarkup(p)+'<pre>'+esc(JSON.stringify(p.probabilities,null,2))+'</pre></div>').join(""):'<div class="muted">No forecasts recorded. Forecasts appear only after fixture verification.</div>';
+  document.getElementById("predictions").innerHTML=d.predictions.length?d.predictions.map(p=>'<div class="prediction"><div class="teams">'+esc(p.home_team)+' vs '+esc(p.away_team)+'</div><div class="meta">Model '+esc(p.model_version)+' · '+esc(p.created_at_utc)+'</div>'+forecastProvenanceMarkup(p)+recentFormMarkup(p)+'<pre>'+esc(JSON.stringify(p.probabilities,null,2))+'</pre></div>').join(""):'<div class="muted">No forecasts recorded. Forecasts appear only after fixture verification.</div>';
   renderAudit(a);status.textContent="LIVE DATA · UPDATED";
  }catch(e){status.textContent="OFFLINE";error.textContent=e.message;}
 }
