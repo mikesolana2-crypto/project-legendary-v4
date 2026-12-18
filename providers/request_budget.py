@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import sqlite3
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
 
@@ -99,5 +99,5 @@ class DailyRequestBudget:
             "daily_limit": self.daily_limit,
             "requests_remaining": max(0, self.daily_limit - used),
             "resets_at_utc": (now.replace(hour=0, minute=0, second=0, microsecond=0)
-                              .replace(day=now.day) ).isoformat().replace("+00:00", "Z"),
+                              + timedelta(days=1)).isoformat().replace("+00:00", "Z"),
         }
