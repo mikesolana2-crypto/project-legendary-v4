@@ -82,6 +82,9 @@ jobs:
               --database "$DATABASE" --format csv \
               --output "artifacts/backtest-${LEAGUE}-${SEASON}.csv"
           done
+          python -m audit.multi_season_summary artifacts/backtest-"$LEAGUE"-*.json \
+            --json-output artifacts/multi-season-summary.json \
+            --csv-output artifacts/multi-season-summary.csv
 
       - name: Upload snapshots and reports
         uses: actions/upload-artifact@v4
