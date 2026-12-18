@@ -1,11 +1,13 @@
 """Score eligible forecasts and expose calibration/segment diagnostics."""
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import sqlite3
 from collections import defaultdict
 from datetime import datetime, timezone
+from pathlib import Path
 
 
 def _aware(value: str) -> datetime:
@@ -13,6 +15,16 @@ def _aware(value: str) -> datetime:
     if parsed.tzinfo is None:
         raise ValueError("database timestamps must include timezone")
     return parsed.astimezone(timezone.utc)
+
+
+def _probability(value) -> float:
+    """Accept only actual JSON numbers; bools and numeric strings are invalid."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError("probability must be a numeric JSON value")
+    result = float(value)
+    if not math.isfinite(result) or not 0 <= result <= 1:
+        raise ValueError("probability must be finite and between zero and one")
+    return result
 
 
 def _calibration_bins(pairs: list[tuple[float, bool]], count: int = 10) -> list[dict]:
@@ -34,29 +46,72 @@ def _calibration_bins(pairs: list[tuple[float, bool]], count: int = 10) -> list[
 
 
 def build_report(database_path: str = "legendary.sqlite3") -> dict:
-    with sqlite3.connect(database_path) as db:
+    database_uri = Path(database_path).resolve().as_uri() + "?mode=ro"
+    with sqlite3.connect(database_uri, uri=True) as db:
         rows = db.execute("""
-            SELECT p.created_at_utc, f.kickoff_utc, o.home_goals, o.away_goals,
-                   p.probabilities_json, f.competition, p.model_version
+            SELECT p.fixture_id, p.snapshot_id, p.created_at_utc,
+                   f.kickoff_utc, f.competition, p.model_version,
+                   ds.fixture_id, ds.captured_at_utc, ds.payload_json,
+                   ds.content_sha256, o.recorded_at_utc,
+                   o.home_goals, o.away_goals, p.probabilities_json
             FROM predictions p
             JOIN fixtures f ON f.id = p.fixture_id
+            JOIN data_snapshots ds ON ds.id = p.snapshot_id
             JOIN outcomes o ON o.fixture_id = f.id
             WHERE f.verification_status = 'verified'
         """).fetchall()
 
     eligible = []
-    excluded = 0
-    for created, kickoff, hg, ag, payload, competition, model_version in rows:
-        if _aware(created) >= _aware(kickoff):
-            excluded += 1
+    excluded_post_kickoff = 0
+    excluded_invalid_snapshot = 0
+    excluded_pre_kickoff_outcome = 0
+    excluded_invalid_score = 0
+    excluded_invalid_timestamp = 0
+    for (fixture_id, snapshot_id, created, kickoff, competition, model_version,
+         snapshot_fixture_id, captured, snapshot_payload, snapshot_hash,
+         outcome_recorded, hg, ag, probabilities_payload) in rows:
+        try:
+            created_at = _aware(created)
+            kickoff_at = _aware(kickoff)
+            captured_at = _aware(captured)
+            outcome_at = _aware(outcome_recorded)
+        except (TypeError, ValueError, AttributeError):
+            excluded_invalid_timestamp += 1
             continue
-        eligible.append((int(hg), int(ag), json.loads(payload), competition, model_version))
+        if created_at >= kickoff_at:
+            excluded_post_kickoff += 1
+            continue
+        if outcome_at < kickoff_at:
+            excluded_pre_kickoff_outcome += 1
+            continue
+        if type(hg) is not int or hg < 0 or type(ag) is not int or ag < 0:
+            excluded_invalid_score += 1
+            continue
+        digest = hashlib.sha256(snapshot_payload.encode("utf-8")).hexdigest()
+        if (snapshot_fixture_id != fixture_id or captured_at >= kickoff_at
+                or captured_at > created_at or digest != snapshot_hash):
+            excluded_invalid_snapshot += 1
+            continue
+        try:
+            probabilities = json.loads(probabilities_payload)
+        except (TypeError, ValueError):
+            excluded_invalid_snapshot += 1
+            continue
+        eligible.append((hg, ag, probabilities, competition, model_version))
 
+    excluded_total = (excluded_post_kickoff + excluded_invalid_snapshot
+                      + excluded_pre_kickoff_outcome + excluded_invalid_score
+                      + excluded_invalid_timestamp)
     if not eligible:
         return {
             "eligible_forecasts": 0,
-            "excluded_post_kickoff_forecasts": excluded,
-            "message": "No eligible pre-kickoff forecasts with recorded outcomes yet.",
+            "excluded_post_kickoff_forecasts": excluded_post_kickoff,
+            "excluded_invalid_snapshots": excluded_invalid_snapshot,
+            "excluded_pre_kickoff_outcomes": excluded_pre_kickoff_outcome,
+            "excluded_invalid_scores": excluded_invalid_score,
+            "excluded_invalid_timestamps": excluded_invalid_timestamp,
+            "excluded_total": excluded_total,
+            "message": "No eligible pre-kickoff forecasts with valid snapshots and recorded outcomes yet.",
             "metrics": None,
             "calibration": None,
             "segments": {"competition": {}, "model_version": {}},
@@ -73,11 +128,15 @@ def build_report(database_path: str = "legendary.sqlite3") -> dict:
         "model_version": defaultdict(lambda: defaultdict(list)),
     }
     scored_1x2 = 0
+    invalid_probability_values = 0
 
     for hg, ag, p, competition, model_version in eligible:
         outcome = 0 if hg > ag else 1 if hg == ag else 2
-        vector = [float(p[k]) for k in ("home_win", "draw", "away_win")]
-        if all(math.isfinite(v) and 0 <= v <= 1 for v in vector) and math.isclose(sum(vector), 1.0, abs_tol=1e-8):
+        try:
+            vector = [_probability(p[k]) for k in ("home_win", "draw", "away_win")]
+        except (KeyError, TypeError, ValueError):
+            vector = []
+        if (len(vector) == 3 and math.isclose(sum(vector), 1.0, abs_tol=1e-8)):
             brier = sum(
                 (value - (1.0 if index == outcome else 0.0)) ** 2
                 for index, value in enumerate(vector)
@@ -90,24 +149,36 @@ def build_report(database_path: str = "legendary.sqlite3") -> dict:
             segment_values["model_version"][model_version]["1x2_brier"].append(brier)
             for index, key in enumerate(("home_win", "draw", "away_win")):
                 calibration_pairs[f"1x2_{key}"].append((vector[index], outcome == index))
+        else:
+            invalid_probability_values += 1
 
         actual_over = hg + ag >= 3
-        over_probability = float(p["over_2_5"])
-        if math.isfinite(over_probability) and 0 <= over_probability <= 1:
+        try:
+            over_probability = _probability(p["over_2_5"])
+        except (KeyError, TypeError, ValueError):
+            over_probability = math.nan
+        if math.isfinite(over_probability):
             metric_values["over_2_5_brier"].append((over_probability - float(actual_over)) ** 2)
             metric_values["over_2_5_log_loss"].append(
                 -math.log(max(1e-15, over_probability if actual_over else 1 - over_probability))
             )
             calibration_pairs["over_2_5"].append((over_probability, actual_over))
+        else:
+            invalid_probability_values += 1
 
         actual_btts = hg > 0 and ag > 0
-        btts_probability = float(p["btts_yes"])
-        if math.isfinite(btts_probability) and 0 <= btts_probability <= 1:
+        try:
+            btts_probability = _probability(p["btts_yes"])
+        except (KeyError, TypeError, ValueError):
+            btts_probability = math.nan
+        if math.isfinite(btts_probability):
             metric_values["btts_brier"].append((btts_probability - float(actual_btts)) ** 2)
             metric_values["btts_log_loss"].append(
                 -math.log(max(1e-15, btts_probability if actual_btts else 1 - btts_probability))
             )
             calibration_pairs["btts_yes"].append((btts_probability, actual_btts))
+        else:
+            invalid_probability_values += 1
 
     metrics = {
         key: (sum(values) / len(values) if values else None)
@@ -127,7 +198,13 @@ def build_report(database_path: str = "legendary.sqlite3") -> dict:
     return {
         "eligible_forecasts": len(eligible),
         "scored_forecasts_1x2": scored_1x2,
-        "excluded_post_kickoff_forecasts": excluded,
+        "invalid_probability_values": invalid_probability_values,
+        "excluded_post_kickoff_forecasts": excluded_post_kickoff,
+        "excluded_invalid_snapshots": excluded_invalid_snapshot,
+        "excluded_pre_kickoff_outcomes": excluded_pre_kickoff_outcome,
+        "excluded_invalid_scores": excluded_invalid_score,
+        "excluded_invalid_timestamps": excluded_invalid_timestamp,
+        "excluded_total": excluded_total,
         "metrics": metrics,
         "calibration": {key: _calibration_bins(values) for key, values in calibration_pairs.items()},
         "segments": segments,

@@ -1,6 +1,7 @@
 """SQLite storage helpers for the local research application."""
 from __future__ import annotations
 
+import json
 import sqlite3
 from pathlib import Path
 
@@ -22,16 +23,27 @@ def initialize(database_path: str = "legendary.sqlite3") -> None:
 def dashboard_data(database_path: str = "legendary.sqlite3") -> dict:
     with connect(database_path) as db:
         fixtures = [dict(row) for row in db.execute("""
-            SELECT id, competition, home_team, away_team, kickoff_utc,
-                   verification_status, source_name
-            FROM fixtures
-            WHERE verification_status = 'verified'
-            ORDER BY kickoff_utc
+            SELECT f.id, f.competition, f.home_team, f.away_team, f.kickoff_utc,
+                   f.verification_status, f.source_name,
+                   v.source_name AS verification_source_name,
+                   v.source_url AS verification_source_url,
+                   v.verified_at_utc AS verification_verified_at_utc,
+                   v.method AS verification_method,
+                   v.notes AS verification_notes
+            FROM fixtures f
+            LEFT JOIN fixture_verifications v
+              ON v.verification_id = (
+                  SELECT verification_id FROM fixture_verifications
+                  WHERE fixture_id = f.id
+                  ORDER BY verified_at_utc DESC, verification_id DESC LIMIT 1
+              )
+            WHERE f.verification_status = 'verified'
+            ORDER BY f.kickoff_utc
             LIMIT 100
         """)]
         verification_queue = [dict(row) for row in db.execute("""
             SELECT id, competition, home_team, away_team, kickoff_utc,
-                   source_name, source_url
+                   source_name, source_url, retrieved_at_utc
             FROM fixtures
             WHERE verification_status = 'unverified'
             ORDER BY kickoff_utc
@@ -39,10 +51,26 @@ def dashboard_data(database_path: str = "legendary.sqlite3") -> dict:
         """)]
         predictions = [dict(row) for row in db.execute("""
             SELECT p.id, p.fixture_id, p.created_at_utc, p.model_version,
-                   p.probabilities_json, f.home_team, f.away_team, f.kickoff_utc
+                   p.probabilities_json, p.home_lambda, p.away_lambda,
+                   f.home_team, f.away_team, f.kickoff_utc,
+                   ds.source_name AS snapshot_source_name,
+                   ds.source_url AS snapshot_source_url,
+                   ds.captured_at_utc AS snapshot_captured_at_utc,
+                   ds.payload_json AS snapshot_payload_json
             FROM predictions p JOIN fixtures f ON f.id = p.fixture_id
+            LEFT JOIN data_snapshots ds ON ds.id = p.snapshot_id
             ORDER BY p.created_at_utc DESC LIMIT 100
         """)]
+        for prediction in predictions:
+            raw_snapshot = prediction.pop("snapshot_payload_json", None)
+            try:
+                snapshot = json.loads(raw_snapshot) if raw_snapshot else {}
+            except (TypeError, ValueError):
+                snapshot = {}
+            form = snapshot.get("recent_form") if isinstance(snapshot, dict) else None
+            prediction["recent_form"] = form if isinstance(form, dict) else None
+            usage = snapshot.get("recent_form_usage") if isinstance(snapshot, dict) else None
+            prediction["recent_form_usage"] = usage if isinstance(usage, str) else None
     return {
         "fixtures": fixtures,
         "verification_queue": verification_queue,

@@ -6,6 +6,7 @@ import json
 import sqlite3
 import uuid
 from datetime import datetime, timezone
+from urllib.parse import urlsplit
 
 from engine.poisson import match_probabilities
 
@@ -31,6 +32,16 @@ def create_forecast(
     payload_text = json.dumps(snapshot_payload, sort_keys=True, separators=(",", ":"), allow_nan=False)
     digest = hashlib.sha256(payload_text.encode("utf-8")).hexdigest()
 
+    try:
+        source = urlsplit(source_url)
+        valid_source_url = source.scheme == "https" and bool(source.hostname)
+    except (TypeError, ValueError):
+        valid_source_url = False
+    if not isinstance(source_name, str) or not source_name.strip() or not valid_source_url:
+        raise ValueError("source_provenance_required")
+    if not isinstance(model_version, str) or not model_version.strip():
+        raise ValueError("model_version_required")
+
     with sqlite3.connect(database_path) as db:
         db.execute("PRAGMA foreign_keys = ON")
         fixture = db.execute(
@@ -48,8 +59,6 @@ def create_forecast(
             raise ValueError("snapshot_and_forecast_must_precede_kickoff")
         if captured > created:
             raise ValueError("snapshot_cannot_be_from_the_future")
-        if not source_name.strip() or not source_url.startswith("https://"):
-            raise ValueError("source_provenance_required")
 
         snapshot_id = str(uuid.uuid4())
         prediction_id = str(uuid.uuid4())

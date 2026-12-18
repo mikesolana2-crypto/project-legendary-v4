@@ -14,11 +14,14 @@ from pydantic import BaseModel, Field
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 
 from providers.verify_fixture import verify as verify_fixture_record
+from providers.request_budget import DailyRequestBudget, RequestBudgetError
 
 from audit.report import build_report
+from audit.cross_provider import build_cross_provider_report
 from database.storage import dashboard_data, initialize
 
 DB_PATH = os.getenv("LEGENDARY_DB", "legendary.sqlite3")
+OPENFOOT_STAGING_PATH = os.getenv("OPENFOOT_STAGING_DB", "openfoot-staging-full.sqlite3")
 security = HTTPBasic()
 logger = logging.getLogger("legendary.scheduler")
 initialize(DB_PATH)
@@ -98,15 +101,22 @@ def require_dashboard_auth(credentials: HTTPBasicCredentials = Depends(security)
 class FixtureVerificationRequest(BaseModel):
     source_name: str = Field(min_length=2, max_length=200)
     source_url: str = Field(min_length=10, max_length=2048)
+    notes: str = Field(default="", max_length=1000)
 
 
 @app.post("/api/fixtures/{fixture_id}/verify", dependencies=[Depends(require_dashboard_auth)])
 def verify_fixture_endpoint(fixture_id: str, request: FixtureVerificationRequest):
     try:
-        verify_fixture_record(DB_PATH, fixture_id, request.source_name, request.source_url)
+        evidence = verify_fixture_record(
+            DB_PATH, fixture_id, request.source_name, request.source_url, request.notes
+        )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    return {"fixture_id": fixture_id, "verification_status": "verified"}
+    return {
+        "fixture_id": fixture_id,
+        "verification_status": "verified",
+        "verification": evidence,
+    }
 
 
 @app.get("/api/health")
@@ -125,6 +135,20 @@ def dashboard():
 @app.get("/api/audit", dependencies=[Depends(require_dashboard_auth)])
 def audit():
     return build_report(DB_PATH)
+
+
+@app.get("/api/provider-usage", dependencies=[Depends(require_dashboard_auth)])
+def provider_usage():
+    try:
+        limit = int(os.getenv("API_FOOTBALL_DAILY_REQUEST_LIMIT", "100"))
+        return DailyRequestBudget(DB_PATH, limit).usage()
+    except (ValueError, RequestBudgetError) as exc:
+        raise HTTPException(status_code=503, detail="Provider request usage is unavailable.") from exc
+
+
+@app.get("/api/cross-provider", dependencies=[Depends(require_dashboard_auth)])
+def cross_provider():
+    return build_cross_provider_report(DB_PATH, OPENFOOT_STAGING_PATH)
 
 
 @app.get("/", response_class=HTMLResponse, dependencies=[Depends(require_dashboard_auth)])

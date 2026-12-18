@@ -14,14 +14,15 @@ A research-only football fixture analysis and prediction system. V4 is designed 
 - Independent Poisson score model: 1X2, Over/Under 2.5, BTTS.
 - SQLite fixture, source-snapshot, prediction and outcome storage.
 - Append-only prediction and source-snapshot records.
-- API-Football v3 fixture adapter with bounded request usage.
+- API-Football v3 fixture adapter with a persistent UTC-day request counter and bounded request usage.
 - API-Football team-statistics adapter and pre-match venue goal-rate estimator with transparent shrinkage.
 - Forecast command that requires a verified fixture and uses a date cutoff that excludes same-day match data.
+- Local recent-form summaries embedded in forecast snapshots, using only same-league/season outcomes recorded before forecast capture; descriptive only and not yet used to alter probabilities.
 - Manual independent fixture verification gate, including an authenticated dashboard review queue.
 - Forecast creation with pre-kickoff timestamp enforcement.
 - Sourced final-score recording, API-Football result synchronization and Brier/log-loss audit.
 - Daily orchestration command for fixture sync, verified-fixture forecasts and completed results.
-- FastAPI read-only mobile dashboard and HTTP Basic authentication support.
+- FastAPI read-only mobile dashboard and HTTP Basic authentication support, including expected-goal rates, source evidence and recent-form context for saved forecasts.
 - GitHub Actions test workflow and Dockerfile.
 
 ## Run locally
@@ -57,7 +58,11 @@ Only independently verified fixtures appear on the dashboard or qualify for fore
 
 ## Forecast pipeline
 
-The baseline now includes an automated goal-rate estimate from API-Football team statistics. It uses home/away goals-for and goals-against averages, then shrinks small samples toward a documented 1.35 goals-per-team prior. This is a goal-based proxy, **not provider xG**. It requires competition coverage and enough home/away matches. A same-day fixture uses yesterday as the statistics cutoff to avoid same-day leakage. After independently verifying a fixture, run:
+The baseline includes an automated goal-rate estimate from API-Football team statistics. It uses home/away goals-for and goals-against averages, then shrinks small samples toward a documented 1.35 goals-per-team prior. This is a goal-based proxy, **not provider xG**. It requires competition coverage and enough home/away matches. A same-day fixture uses yesterday as the statistics cutoff to avoid same-day leakage.
+
+Each new forecast snapshot also records local recent form for both teams. It uses only outcomes already stored in SQLite, restricted to the same provider league and season, with both match kickoff and result-recording timestamps strictly before forecast capture. This adds no provider API requests. Form is currently **descriptive context only**; it does not change expected-goal rates or probabilities. Empty form means no qualifying local results have been recorded, not that a team has no recent matches. See [the local-form rules](docs/local-form.md).
+
+After independently verifying a fixture, run:
 
 ```bash
 python -m providers.build_forecast apifootball-123 --database legendary.sqlite3
@@ -110,6 +115,7 @@ The audit report is available at `GET /api/audit`. It reports Brier score and lo
 - `GET /api/dashboard` — verified fixtures, forecasts and unverified review queue
 - `POST /api/fixtures/{fixture_id}/verify` — submit the official source name and HTTPS URL after manually confirming a fixture
 - `GET /api/audit` — forecast performance report
+- `GET /api/provider-usage` — authenticated current UTC-day API request count and remaining allowance
 
 Set `DASHBOARD_USERNAME` and `DASHBOARD_PASSWORD` to enable HTTP Basic authentication. Set `ENABLE_DAILY_RESEARCH=true` to activate the in-process 02:15 UTC scheduler; it remains disabled unless explicitly enabled and an API key is present. In production, set `APP_ENV=production`; the app refuses dashboard access if credentials are missing. Keep credentials in the hosting provider's secret manager, never in Git.
 
@@ -120,7 +126,9 @@ A Dockerfile is included. A production host must provide a persistent writable v
 ## Remaining work
 
 - [x] Collect venue-specific team goal statistics and derive transparent expected-goal estimates from verified pre-match inputs.
-- [ ] Add cached form, xG/xGA where competition coverage supports it, injuries and confirmed lineups.
+- [x] Cache dated team statistics with capture provenance; add a standalone recent-form aggregator.
+- [x] Include local match-level form in forecast snapshots (descriptive only; probability integration requires separate validation).
+- [ ] Add xG/xGA where competition coverage supports it, injuries and confirmed lineups.
 - [x] Add automated result synchronization for completed API-Football fixtures.
 - [x] Add probability calibration bins and model/competition-segment audit metrics.
 - [x] Confirm a passing CI run after the Python import-path fix; CI also compiles modules and builds the Docker image.

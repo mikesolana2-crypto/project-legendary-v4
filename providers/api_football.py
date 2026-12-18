@@ -1,20 +1,23 @@
-"""API-Football v3 adapter.
+"""API-Football v3 adapter with a persistent, conservative daily request cap.
 
-Requires API_FOOTBALL_KEY in the environment. The provider's free plan has
-request quotas; check current account limits before scheduling calls.
+Requires API_FOOTBALL_KEY in the environment. Requests are counted in the
+configured SQLite database before being sent, including failed attempts.
+The default cap is 100 per UTC day and can only be lowered by configuration.
 Competition-level coverage varies, so callers must validate response data.
 """
 from __future__ import annotations
 
 import json
 import os
-import time
 from datetime import datetime, timezone
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
+from providers.request_budget import DailyRequestBudget, RequestBudgetError
+
 BASE_URL = "https://v3.football.api-sports.io"
+MAX_DAILY_REQUESTS = 100
 
 
 class ProviderError(RuntimeError):
@@ -22,23 +25,46 @@ class ProviderError(RuntimeError):
 
 
 class ApiFootballClient:
-    def __init__(self, api_key: str | None = None):
+    def __init__(
+        self,
+        api_key: str | None = None,
+        database_path: str | None = None,
+        daily_request_limit: int | None = None,
+        clock=None,
+        sleeper=None,
+    ):
         self.api_key = api_key or os.getenv("API_FOOTBALL_KEY")
         if not self.api_key:
             raise ProviderError("Set API_FOOTBALL_KEY in the environment; never commit it.")
-        self._last_request = 0.0
+        try:
+            configured_limit = (
+                daily_request_limit
+                if daily_request_limit is not None
+                else int(os.getenv("API_FOOTBALL_DAILY_REQUEST_LIMIT", str(MAX_DAILY_REQUESTS)))
+            )
+            self._budget = DailyRequestBudget(
+                database_path or os.getenv("LEGENDARY_DB", "legendary.sqlite3"),
+                configured_limit,
+                clock=clock,
+                sleeper=sleeper,
+            )
+        except (ValueError, TypeError) as exc:
+            raise ProviderError(
+                "API_FOOTBALL_DAILY_REQUEST_LIMIT must be an integer between 1 and 100."
+            ) from exc
 
     def get(self, endpoint: str, params: dict) -> dict:
-        elapsed = time.monotonic() - self._last_request
-        if elapsed < 6.2:
-            time.sleep(6.2 - elapsed)
+        try:
+            self._budget.reserve()
+        except RequestBudgetError as exc:
+            raise ProviderError(str(exc)) from exc
+
         query = urlencode(params)
         url = f"{BASE_URL}/{endpoint.lstrip('/')}?{query}"
         request = Request(url, headers={"x-apisports-key": self.api_key})
         try:
             with urlopen(request, timeout=25) as response:
                 body = json.loads(response.read().decode("utf-8"))
-                self._last_request = time.monotonic()
         except HTTPError as exc:
             raise ProviderError(f"API-Football HTTP {exc.code}") from exc
         except (URLError, TimeoutError, json.JSONDecodeError) as exc:

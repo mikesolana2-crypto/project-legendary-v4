@@ -17,6 +17,8 @@ services:
         value: production
       - key: LEGENDARY_DB
         value: /data/legendary.sqlite3
+      - key: API_FOOTBALL_DAILY_REQUEST_LIMIT
+        value: "100"
       - key: ENABLE_DAILY_RESEARCH
         value: "true"
       - key: DASHBOARD_USERNAME

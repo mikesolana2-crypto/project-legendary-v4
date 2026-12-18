@@ -14,6 +14,8 @@ from database.storage import initialize
 
 def record(database_path: str, fixture_id: str, home_goals: int, away_goals: int,
            source_name: str, source_url: str) -> None:
+    if type(home_goals) is not int or type(away_goals) is not int:
+        raise ValueError("goals must be integers")
     if home_goals < 0 or away_goals < 0:
         raise ValueError("goals cannot be negative")
     parsed = urlparse(source_url)

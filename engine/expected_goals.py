@@ -10,6 +10,8 @@ import math
 
 
 def _number(value, field: str) -> float:
+    if isinstance(value, bool):
+        raise ValueError(f"missing_or_invalid_{field}")
     try:
         result = float(value)
     except (TypeError, ValueError) as exc:
@@ -21,7 +23,7 @@ def _number(value, field: str) -> float:
 
 def _played(stats: dict, venue: str) -> int:
     value = ((stats.get("fixtures") or {}).get("played") or {}).get(venue)
-    if not isinstance(value, int) or value < 0:
+    if type(value) is not int or value < 0:
         raise ValueError(f"missing_or_invalid_played_{venue}")
     return value
 
@@ -44,8 +46,8 @@ def estimate_expected_goals(
     The returned diagnostics make every adjustment inspectable.
     """
     prior = _number(prior_goals, "prior_goals")
-    if prior_matches < 0:
-        raise ValueError("prior_matches_must_be_non_negative")
+    if type(prior_matches) is not int or prior_matches < 0:
+        raise ValueError("prior_matches_must_be_non_negative_integer")
 
     home_played = _played(home_stats, "home")
     away_played = _played(away_stats, "away")
