@@ -1,6 +1,10 @@
 name: OpenLigaDB historical backtest
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/openligadb-backtest.yml"
   workflow_dispatch:
     inputs:
       league:
@@ -9,9 +13,9 @@ on:
         default: "bl1"
         type: string
       season:
-        description: "Season starting year (for example: 2026 means 2026/27)"
+        description: "Season starting year (for example: 2024 means 2024/25)"
         required: true
-        default: "2026"
+        default: "2024"
         type: string
 
 permissions:
@@ -27,8 +31,8 @@ jobs:
     timeout-minutes: 20
     env:
       PYTHONPATH: .
-      LEAGUE: ${{ inputs.league }}
-      SEASON: ${{ inputs.season }}
+      LEAGUE: ${{ inputs.league || 'bl1' }}
+      SEASON: ${{ inputs.season || '2024' }}
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -73,7 +77,7 @@ jobs:
       - name: Upload snapshot and reports
         uses: actions/upload-artifact@v4
         with:
-          name: openligadb-backtest-${{ inputs.league }}-${{ inputs.season }}
+          name: openligadb-backtest-${{ inputs.league || 'bl1' }}-${{ inputs.season || '2024' }}
           path: artifacts/
           if-no-files-found: error
           retention-days: 14
