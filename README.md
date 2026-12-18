@@ -66,7 +66,11 @@ fixtures, write to the core database, or create forecasts. Run
 `python -m providers.openligadb_stage bl1 2026 --database openligadb-staging.sqlite3`
 to manually stage a local snapshot; it checks the provider's last-change marker
 first and skips unchanged full downloads. The staging file stays separate from
-the core database. Follow the provider's cache and low-frequency request guidance. See [the OpenLigaDB evaluation](OPENLIGADB_EVALUATION.md)
+the core database. After staging a full season, run
+`python -m audit.openligadb_backtest bl1 2026 --database openligadb-staging.sqlite3`
+for an expanding-window replay that excludes results not recorded before each
+match's kickoff. This is research-only because the provider has no immutable
+historical snapshots. Follow the provider's cache and low-frequency request guidance. See [the OpenLigaDB evaluation](OPENLIGADB_EVALUATION.md)
 before using it. Public attribution and ODbL share-alike obligations apply.
 
 ## Forecast pipeline
