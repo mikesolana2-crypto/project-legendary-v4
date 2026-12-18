@@ -117,3 +117,12 @@ python -m audit.openligadb_backtest bl1 2026 --database openligadb-staging.sqlit
 
 The exporter performs no network or database writes; it only reads the staged
 snapshot and writes the requested report file.
+
+
+## Dataset quality warnings
+
+The report also emits `data_quality_warnings` when the staged snapshot contains
+malformed records, duplicate match IDs, missing result-update timestamps, multiple
+competitions, or no valid finished matches. These warnings are separate from
+forecast-sample warnings: a report can have a sizeable eligible sample and still
+have source-quality limitations. Review both before interpreting model metrics.

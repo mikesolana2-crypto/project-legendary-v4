@@ -197,6 +197,27 @@ def walk_forward_backtest(
         "matches_without_update_timestamp": no_update_timestamp,
         "update_timestamp_coverage": (len(matches) - no_update_timestamp) / len(matches) if matches else None,
     }
+    data_quality_warnings = []
+    if invalid:
+        data_quality_warnings.append(
+            f"{len(invalid)} malformed record(s) were excluded during normalization."
+        )
+    if duplicate_ids:
+        data_quality_warnings.append(
+            f"{len(duplicate_ids)} duplicate match ID(s) were excluded."
+        )
+    if no_update_timestamp:
+        data_quality_warnings.append(
+            f"{no_update_timestamp} result(s) lack lastUpdateDateTime and cannot be used "
+            "as historical outcomes or prior features."
+        )
+    if len(competitions) > 1:
+        data_quality_warnings.append(
+            "The staged payload contains multiple competitions; inspect coverage before "
+            "interpreting the aggregate report."
+        )
+    if not matches:
+        data_quality_warnings.append("No valid finished matches were available to evaluate.")
 
     model_values = {
         "1x2_brier": [], "1x2_log_loss": [],
@@ -302,6 +323,7 @@ def walk_forward_backtest(
         "duplicate_match_ids": duplicate_ids,
         "history_rows_without_update_timestamp": no_update_timestamp,
         "dataset_diagnostics": dataset_diagnostics,
+        "data_quality_warnings": data_quality_warnings,
         "metric_sample_counts": {key: len(values) for key, values in model_values.items()},
         "metrics": model_metrics if count else None,
         "baseline_metrics": baseline_metrics if count else None,

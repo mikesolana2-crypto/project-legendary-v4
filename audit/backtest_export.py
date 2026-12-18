@@ -22,9 +22,12 @@ def backtest_csv(report: dict) -> str:
         "evaluation_type", "input_finished_matches", "eligible_forecasts",
         "excluded_insufficient_team_history", "excluded_invalid_outcome_timestamp",
         "history_rows_without_update_timestamp", "model_method", "baseline_method",
-        "warning", "sample_warning",
+        "warning", "sample_warning", "data_quality_warnings",
     ):
-        writer.writerow({"section": "summary", "metric": key, "value": report.get(key)})
+        value = report.get(key)
+        if isinstance(value, (dict, list)):
+            value = json.dumps(value, sort_keys=True, separators=(",", ":"))
+        writer.writerow({"section": "summary", "metric": key, "value": value})
 
     source = report.get("source")
     if source:
