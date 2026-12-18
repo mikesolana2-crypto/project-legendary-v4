@@ -17,6 +17,7 @@ A research-only football fixture analysis and prediction system. V4 is designed 
 - API-Football v3 fixture adapter with bounded request usage.
 - API-Football team-statistics adapter and pre-match venue goal-rate estimator with transparent shrinkage.
 - Forecast command that requires a verified fixture and uses a date cutoff that excludes same-day match data.
+- Local recent-form summaries embedded in forecast snapshots, using only same-league/season outcomes recorded before forecast capture; descriptive only and not yet used to alter probabilities.
 - Manual independent fixture verification gate, including an authenticated dashboard review queue.
 - Forecast creation with pre-kickoff timestamp enforcement.
 - Sourced final-score recording, API-Football result synchronization and Brier/log-loss audit.
@@ -57,7 +58,11 @@ Only independently verified fixtures appear on the dashboard or qualify for fore
 
 ## Forecast pipeline
 
-The baseline now includes an automated goal-rate estimate from API-Football team statistics. It uses home/away goals-for and goals-against averages, then shrinks small samples toward a documented 1.35 goals-per-team prior. This is a goal-based proxy, **not provider xG**. It requires competition coverage and enough home/away matches. A same-day fixture uses yesterday as the statistics cutoff to avoid same-day leakage. After independently verifying a fixture, run:
+The baseline includes an automated goal-rate estimate from API-Football team statistics. It uses home/away goals-for and goals-against averages, then shrinks small samples toward a documented 1.35 goals-per-team prior. This is a goal-based proxy, **not provider xG**. It requires competition coverage and enough home/away matches. A same-day fixture uses yesterday as the statistics cutoff to avoid same-day leakage.
+
+Each new forecast snapshot also records local recent form for both teams. It uses only outcomes already stored in SQLite, restricted to the same provider league and season, with both match kickoff and result-recording timestamps strictly before forecast capture. This adds no provider API requests. Form is currently **descriptive context only**; it does not change expected-goal rates or probabilities. Empty form means no qualifying local results have been recorded, not that a team has no recent matches. See [the local-form rules](docs/local-form.md).
+
+After independently verifying a fixture, run:
 
 ```bash
 python -m providers.build_forecast apifootball-123 --database legendary.sqlite3
@@ -121,7 +126,8 @@ A Dockerfile is included. A production host must provide a persistent writable v
 
 - [x] Collect venue-specific team goal statistics and derive transparent expected-goal estimates from verified pre-match inputs.
 - [x] Cache dated team statistics with capture provenance; add a standalone recent-form aggregator.
-- [ ] Wire match-level form into forecasts; add xG/xGA where competition coverage supports it, injuries and confirmed lineups.
+- [x] Include local match-level form in forecast snapshots (descriptive only; probability integration requires separate validation).
+- [ ] Add xG/xGA where competition coverage supports it, injuries and confirmed lineups.
 - [x] Add automated result synchronization for completed API-Football fixtures.
 - [x] Add probability calibration bins and model/competition-segment audit metrics.
 - [x] Confirm a passing CI run after the Python import-path fix; CI also compiles modules and builds the Docker image.
