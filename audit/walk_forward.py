@@ -56,12 +56,17 @@ def _normalize(payload: dict) -> tuple[list[dict], list[dict], list[str]]:
             invalid.append({"index": index, "reason": "match_not_object"})
             continue
         match_id = row.get("matchID")
-        if match_id is None or str(match_id) in duplicate_set:
-            if match_id is not None:
-                continue
-            invalid.append({"index": index, "reason": "match_id_missing"})
+        if (match_id is None or isinstance(match_id, bool)
+                or not isinstance(match_id, (int, str))):
+            invalid.append({"index": index, "reason": "match_id_missing_or_invalid"})
             continue
-        if row.get("matchIsFinished") is not True:
+        if str(match_id) in duplicate_set:
+            continue
+        finished_flag = row.get("matchIsFinished")
+        if type(finished_flag) is not bool:
+            invalid.append({"index": index, "reason": "invalid_finished_flag"})
+            continue
+        if not finished_flag:
             continue
         teams = row.get("team1"), row.get("team2")
         if any(not isinstance(team, dict) or not isinstance(team.get("teamName"), str)
