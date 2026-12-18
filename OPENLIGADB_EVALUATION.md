@@ -50,19 +50,21 @@ models/forecasts calculated from it are not themselves a redistributed
 database. Team crests, logos, and externally hosted images are not covered by
 the data license and are not used by this adapter.
 
-## Local example
+## Local staging example
 
-```python
-from providers.openligadb import OpenLigaDBClient, validate_matches
+The optional staging command stores immutable response snapshots in a separate
+SQLite file. It checks the lightweight last-change endpoint first and avoids a
+full download when the provider says the data has not changed:
 
-client = OpenLigaDBClient()
-changed = client.last_changed("bl1", 2026)
-print(changed)
-
-# Fetch only after the cached last-change value differs.
-payload = client.matches("bl1", 2026)
-print(validate_matches(payload))
+```bash
+python -m providers.openligadb_stage bl1 2026 --database openligadb-staging.sqlite3
+# Optional matchday-specific cache:
+python -m providers.openligadb_stage bl1 2026 --group 8 --database openligadb-staging.sqlite3
 ```
+
+The staging database is separate from `legendary.sqlite3`; it does not import
+fixtures or scores into the core database. The command is manual, not scheduled.
+Run it sparingly, keep the local cache, and do not automate frequent polling.
 
 This is an optional data-source evaluation. It is not enabled in the production
 forecast pipeline and does not replace the existing fixture-verification
