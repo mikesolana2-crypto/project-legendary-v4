@@ -14,7 +14,7 @@ A research-only football fixture analysis and prediction system. V4 is designed 
 - Independent Poisson score model: 1X2, Over/Under 2.5, BTTS.
 - SQLite fixture, source-snapshot, prediction and outcome storage.
 - Append-only prediction and source-snapshot records.
-- API-Football v3 fixture adapter with bounded request usage.
+- API-Football v3 fixture adapter with a persistent UTC-day request counter and bounded request usage.
 - API-Football team-statistics adapter and pre-match venue goal-rate estimator with transparent shrinkage.
 - Forecast command that requires a verified fixture and uses a date cutoff that excludes same-day match data.
 - Local recent-form summaries embedded in forecast snapshots, using only same-league/season outcomes recorded before forecast capture; descriptive only and not yet used to alter probabilities.

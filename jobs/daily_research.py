@@ -26,7 +26,7 @@ def run(database_path: str, fixture_days: int = 3, max_forecasts: int = 20) -> d
     if not 1 <= max_forecasts <= 25:
         raise ValueError("max_forecasts must be between 1 and 25 to protect the 100-request daily quota")
     initialize(database_path)
-    client = ApiFootballClient()
+    client = ApiFootballClient(database_path=database_path)
     today = datetime.now(timezone.utc).date()
     fixture_sync = sync_fixtures(today, fixture_days, database_path, client=client)
 

@@ -37,7 +37,7 @@ def _statistics_cutoff_date(request_started: datetime, kickoff: datetime) -> str
 
 def build(database_path: str, fixture_id: str, client: ApiFootballClient | None = None) -> dict:
     initialize(database_path)
-    client = client or ApiFootballClient()
+    client = client or ApiFootballClient(database_path=database_path)
     with sqlite3.connect(database_path) as db:
         row = db.execute(
             """SELECT f.kickoff_utc, f.verification_status, m.league_id, m.season,

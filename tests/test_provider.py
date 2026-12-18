@@ -41,6 +41,9 @@ def test_fixture_sync_persists_provider_metadata(tmp_path, monkeypatch):
     from providers import sync_fixtures
 
     class FakeClient:
+        def __init__(self, database_path=None):
+            pass
+
         def fixtures_for_date(self, day):
             return [{
                 "id": "apifootball-321",

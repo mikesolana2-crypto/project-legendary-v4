@@ -57,7 +57,7 @@ def _provider_fixture_matches(item: dict, provider_id: int, kickoff_text: str,
 
 def sync(database_path: str, client: ApiFootballClient | None = None) -> dict:
     initialize(database_path)
-    client = client or ApiFootballClient()
+    client = client or ApiFootballClient(database_path=database_path)
     now = datetime.now(timezone.utc)
     recent_cutoff = (now - timedelta(days=7)).isoformat().replace('+00:00', 'Z')
     with sqlite3.connect(database_path) as db:
