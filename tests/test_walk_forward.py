@@ -116,3 +116,42 @@ def test_walk_forward_excludes_target_without_post_kickoff_result_timestamp():
     assert report["eligible_forecasts"] == 0
     assert report["excluded_invalid_outcome_timestamp"] == 1
     assert report["history_rows_without_update_timestamp"] == 1
+
+
+
+def test_walk_forward_includes_calibration_bins_for_model_and_baseline():
+    payload = {"data": [
+        match(1, "2026-08-01T15:00:00Z", "2026-08-01T17:00:00Z", "H", "X", 2, 0),
+        match(2, "2026-08-02T15:00:00Z", "2026-08-02T17:00:00Z", "H", "Y", 1, 1),
+        match(3, "2026-08-01T16:00:00Z", "2026-08-01T18:00:00Z", "Z", "A", 0, 1),
+        match(4, "2026-08-03T15:00:00Z", "2026-08-03T17:00:00Z", "W", "A", 2, 2),
+        match(5, "2026-08-05T15:00:00Z", "2026-08-05T17:00:00Z", "H", "A", 1, 0),
+    ]}
+    report = walk_forward_backtest(payload)
+
+    calibration = report["calibration_bins"]
+    assert calibration["bin_count"] == 10
+    assert set(calibration["model"]) == {
+        "1x2_home_win", "1x2_draw", "1x2_away_win", "over_2_5", "btts_yes"
+    }
+    assert set(calibration["baseline"]) == set(calibration["model"])
+    for source in ("model", "baseline"):
+        for bins in calibration[source].values():
+            assert sum(item["count"] for item in bins) == report["eligible_forecasts"]
+            for item in bins:
+                assert 0 <= item["lower_bound"] < item["upper_bound"] <= 1
+                assert 0 <= item["mean_probability"] <= 1
+                assert 0 <= item["observed_frequency"] <= 1
+                assert item["absolute_gap"] == pytest.approx(
+                    abs(item["mean_probability"] - item["observed_frequency"])
+                )
+
+
+def test_calibration_bins_include_probability_one_in_last_bin():
+    from audit.walk_forward import _calibration_bins
+
+    bins = _calibration_bins([(1.0, True), (0.0, False)])
+    assert bins[0]["lower_bound"] == 0.0
+    assert bins[0]["count"] == 1
+    assert bins[-1]["upper_bound"] == 1.0
+    assert bins[-1]["count"] == 1

@@ -133,6 +133,31 @@ def _model_rates(
     return home_lambda, away_lambda, home_n, away_n
 
 
+def _calibration_bins(entries: list[tuple[float, bool]], bin_count: int = 10) -> list[dict]:
+    """Summarize probability reliability in fixed-width bins; omit empty bins."""
+    buckets: list[list[tuple[float, bool]]] = [[] for _ in range(bin_count)]
+    for probability, outcome in entries:
+        if not math.isfinite(probability) or probability < 0 or probability > 1:
+            continue
+        index = min(int(probability * bin_count), bin_count - 1)
+        buckets[index].append((probability, outcome))
+    result = []
+    for index, bucket in enumerate(buckets):
+        if not bucket:
+            continue
+        mean_probability = sum(item[0] for item in bucket) / len(bucket)
+        observed_frequency = sum(item[1] for item in bucket) / len(bucket)
+        result.append({
+            "lower_bound": index / bin_count,
+            "upper_bound": (index + 1) / bin_count,
+            "count": len(bucket),
+            "mean_probability": mean_probability,
+            "observed_frequency": observed_frequency,
+            "absolute_gap": abs(mean_probability - observed_frequency),
+        })
+    return result
+
+
 def walk_forward_backtest(
     payload: dict,
     min_team_history: int = 1,
@@ -159,6 +184,11 @@ def walk_forward_backtest(
         "btts_brier": [], "btts_log_loss": [],
     }
     baseline_values = {key: [] for key in model_values}
+    calibration_model = {
+        key: [] for key in ("1x2_home_win", "1x2_draw", "1x2_away_win",
+                            "over_2_5", "btts_yes")
+    }
+    calibration_baseline = {key: [] for key in calibration_model}
     history_counts = []
     excluded_insufficient = 0
     excluded_invalid_outcome_timestamp = 0
@@ -192,6 +222,13 @@ def walk_forward_backtest(
                    else 1 if target["home_goals"] == target["away_goals"] else 2)
         vector = [model[k] for k in ("home_win", "draw", "away_win")]
         baseline_vector = [baseline[k] for k in ("home_win", "draw", "away_win")]
+        for key, model_probability, baseline_probability, actual_class in zip(
+            ("1x2_home_win", "1x2_draw", "1x2_away_win"),
+            vector, baseline_vector, (0, 1, 2),
+        ):
+            actual = outcome == actual_class
+            calibration_model[key].append((model_probability, actual))
+            calibration_baseline[key].append((baseline_probability, actual))
         model_values["1x2_brier"].append(brier_score(vector, outcome))
         model_values["1x2_log_loss"].append(log_loss(vector, outcome))
         baseline_values["1x2_brier"].append(brier_score(baseline_vector, outcome))
@@ -199,6 +236,8 @@ def walk_forward_backtest(
 
         actual_over = target["home_goals"] + target["away_goals"] >= 3
         model_over, baseline_over = model["over_2_5"], baseline["over_2_5"]
+        calibration_model["over_2_5"].append((model_over, actual_over))
+        calibration_baseline["over_2_5"].append((baseline_over, actual_over))
         model_values["over_2_5_brier"].append(binary_brier(model_over, actual_over))
         model_values["over_2_5_log_loss"].append(
             -math.log(max(1e-15, model_over if actual_over else 1 - model_over))
@@ -210,6 +249,8 @@ def walk_forward_backtest(
 
         actual_btts = target["home_goals"] > 0 and target["away_goals"] > 0
         model_btts, baseline_btts = model["btts_yes"], baseline["btts_yes"]
+        calibration_model["btts_yes"].append((model_btts, actual_btts))
+        calibration_baseline["btts_yes"].append((baseline_btts, actual_btts))
         model_values["btts_brier"].append(binary_brier(model_btts, actual_btts))
         model_values["btts_log_loss"].append(
             -math.log(max(1e-15, model_btts if actual_btts else 1 - model_btts))
@@ -246,6 +287,17 @@ def walk_forward_backtest(
         "metrics": model_metrics if count else None,
         "baseline_metrics": baseline_metrics if count else None,
         "model_minus_baseline": delta if count else None,
+        "calibration_bins": {
+            "model": {key: _calibration_bins(values)
+                      for key, values in calibration_model.items()},
+            "baseline": {key: _calibration_bins(values)
+                         for key, values in calibration_baseline.items()},
+            "bin_count": 10,
+            "interpretation": (
+                "For a calibrated probability, observed_frequency should be close "
+                "to mean_probability within each bin. Sparse bins are noisy."
+            ),
+        } if count else None,
         "prior_history_matches": {
             "min": min(history_counts, default=0),
             "max": max(history_counts, default=0),
