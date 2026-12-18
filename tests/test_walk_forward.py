@@ -78,3 +78,31 @@ def test_walk_forward_excludes_duplicate_ids_and_invalid_final_scores():
 def test_walk_forward_rejects_invalid_parameters(kwargs):
     with pytest.raises(ValueError):
         walk_forward_backtest({"data": []}, **kwargs)
+
+
+def test_backtest_runner_loads_matching_staged_snapshot(tmp_path):
+    import json
+    import sqlite3
+
+    from audit.openligadb_backtest import run
+
+    path = str(tmp_path / "staging.sqlite3")
+    with sqlite3.connect(path) as db:
+        db.execute("""CREATE TABLE openligadb_snapshots (
+            id INTEGER PRIMARY KEY, league_shortcut TEXT, season INTEGER,
+            group_key TEXT, source_url TEXT, content_sha256 TEXT,
+            payload_json TEXT, validation_json TEXT, retrieved_at_utc TEXT
+        )""")
+        payload = {"data": [
+            match(1, "2026-08-01T15:00:00Z", "2026-08-01T17:00:00Z", "H", "X", 2, 0),
+        ]}
+        db.execute("""INSERT INTO openligadb_snapshots VALUES
+            (1,'bl1',2026,'','https://api.openligadb.de/getmatchdata/bl1/2026',
+             'abc',?,?, '2026-12-18T12:00:00Z')""",
+                   (json.dumps(payload), json.dumps({"total": 1})))
+
+    report = run(path, "bl1", 2026)
+
+    assert report["source"]["provider"] == "OpenLigaDB"
+    assert report["source"]["snapshot_id"] == 1
+    assert report["eligible_forecasts"] == 0
