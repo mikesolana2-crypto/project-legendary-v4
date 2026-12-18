@@ -31,7 +31,7 @@ def test_walk_forward_uses_only_results_updated_before_target_kickoff():
         # Played before target but result last updated after target kickoff: exclude.
         match(5, "2026-08-03T10:00:00Z", "2026-08-04T16:00:00Z", "H", "A", 0, 5),
         # Same kickoff is not prior history.
-        match(6, target, "2026-08-04T20:00:00Z", "H", "A", 0, 4),
+        match(6, target, "2026-08-04T20:00:00Z", "M", "N", 0, 4),
         match(7, target, "2026-08-04T18:00:00Z", "H", "A", 1, 0),
     ]}
 
