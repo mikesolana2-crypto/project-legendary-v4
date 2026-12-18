@@ -1,6 +1,8 @@
 """Authenticated research dashboard API with manual fixture verification and scheduler."""
 from __future__ import annotations
 
+import csv
+import io
 import json
 import logging
 import os
@@ -12,7 +14,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, Response
 from pydantic import BaseModel, Field, StrictFloat, StrictInt
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 
@@ -314,6 +316,77 @@ def provider_usage():
 @app.get("/api/cross-provider", dependencies=[Depends(require_dashboard_auth)])
 def cross_provider():
     return build_cross_provider_report(DB_PATH, OPENFOOT_STAGING_PATH)
+
+
+@app.get("/api/export/forecasts.csv", dependencies=[Depends(require_dashboard_auth)])
+def export_forecasts_csv():
+    with sqlite3.connect(DB_PATH) as db:
+        rows = db.execute(
+            """SELECT p.id, f.id, f.competition, f.home_team, f.away_team,
+                      f.kickoff_utc, p.created_at_utc, p.model_version,
+                      p.home_lambda, p.away_lambda, p.probabilities_json,
+                      ds.source_name, ds.source_url, ds.captured_at_utc,
+                      ds.payload_json, o.home_goals, o.away_goals,
+                      o.recorded_at_utc, o.source_name, o.source_url
+               FROM predictions p
+               JOIN fixtures f ON f.id=p.fixture_id
+               LEFT JOIN data_snapshots ds ON ds.id=p.snapshot_id
+               LEFT JOIN outcomes o ON o.fixture_id=f.id
+               ORDER BY p.created_at_utc DESC"""
+        ).fetchall()
+
+    def safe_cell(value):
+        if isinstance(value, str) and value.lstrip(" \t\r\n").startswith(("=", "+", "-", "@")):
+            return "'" + value
+        return value
+
+    output = io.StringIO(newline="")
+    writer = csv.writer(output)
+    writer.writerow([
+        "prediction_id", "fixture_id", "competition", "home_team", "away_team",
+        "kickoff_utc", "forecast_created_at_utc", "model_version",
+        "home_expected_goals", "away_expected_goals",
+        "home_win_probability", "draw_probability", "away_win_probability",
+        "over_2_5_probability", "under_2_5_probability",
+        "btts_yes_probability", "btts_no_probability",
+        "snapshot_source_name", "snapshot_source_url", "snapshot_captured_at_utc",
+        "input_method", "outcome_home_goals", "outcome_away_goals",
+        "outcome_recorded_at_utc", "outcome_source_name", "outcome_source_url",
+    ])
+    probability_keys = (
+        "home_win", "draw", "away_win", "over_2_5", "under_2_5", "btts_yes", "btts_no"
+    )
+    for row in rows:
+        try:
+            probabilities = json.loads(row[10]) if row[10] else {}
+        except (TypeError, ValueError):
+            probabilities = {}
+        try:
+            snapshot = json.loads(row[14]) if row[14] else {}
+        except (TypeError, ValueError):
+            snapshot = {}
+        input_method = (
+            snapshot.get("input_method")
+            if isinstance(snapshot, dict) and isinstance(snapshot.get("input_method"), str)
+            else ("api_provider_statistics" if isinstance(snapshot, dict) and snapshot.get("provider") else "unspecified")
+        )
+        base = list(row[:10])
+        probability_values = [
+            probabilities.get(key) if isinstance(probabilities, dict) else None
+            for key in probability_keys
+        ]
+        evidence = [row[11], row[12], row[13], input_method]
+        outcome = list(row[15:20])
+        writer.writerow([safe_cell(value) for value in base + probability_values + evidence + outcome])
+
+    return Response(
+        content=output.getvalue(),
+        media_type="text/csv",
+        headers={
+            "Content-Disposition": 'attachment; filename="legendary-forecasts.csv"',
+            "Cache-Control": "no-store",
+        },
+    )
 
 
 @app.get("/", response_class=HTMLResponse, dependencies=[Depends(require_dashboard_auth)])
