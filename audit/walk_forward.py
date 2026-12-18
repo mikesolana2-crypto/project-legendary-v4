@@ -161,9 +161,15 @@ def walk_forward_backtest(
     baseline_values = {key: [] for key in model_values}
     history_counts = []
     excluded_insufficient = 0
+    excluded_invalid_outcome_timestamp = 0
     no_update_timestamp = sum(row["recorded"] is None for row in matches)
 
     for target in matches:
+        # A finished target must have a result-update timestamp at or after
+        # kickoff; otherwise its score provenance is not safe to evaluate.
+        if target["recorded"] is None or target["recorded"] < target["kickoff"]:
+            excluded_invalid_outcome_timestamp += 1
+            continue
         prior = [
             row for row in matches
             if row["competition"] == target["competition"]
@@ -232,6 +238,7 @@ def walk_forward_backtest(
         "input_finished_matches": len(matches),
         "eligible_forecasts": count,
         "excluded_insufficient_team_history": excluded_insufficient,
+        "excluded_invalid_outcome_timestamp": excluded_invalid_outcome_timestamp,
         "invalid_records": invalid,
         "duplicate_match_ids": duplicate_ids,
         "history_rows_without_update_timestamp": no_update_timestamp,
