@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import sqlite3
 from datetime import datetime, timezone
+from pathlib import Path
 
 
 class RequestBudgetError(RuntimeError):
@@ -67,3 +68,36 @@ class DailyRequestBudget:
             raise RequestBudgetError(
                 "Could not verify the local API request budget; refusing to send request."
             ) from exc
+
+    def usage(self) -> dict:
+        """Read the current UTC-day counter without creating or changing data."""
+        now = self.clock()
+        if now.tzinfo is None or now.utcoffset() is None:
+            raise RequestBudgetError("UTC-aware clock required for API request accounting")
+        now = now.astimezone(timezone.utc)
+        day = now.date().isoformat()
+        used = 0
+        path = Path(self.database_path)
+        if path.exists():
+            try:
+                database_uri = path.resolve().as_uri() + "?mode=ro"
+                with sqlite3.connect(database_uri, uri=True) as db:
+                    table = db.execute(
+                        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='api_request_usage'"
+                    ).fetchone()
+                    if table:
+                        row = db.execute(
+                            "SELECT request_count FROM api_request_usage WHERE request_date_utc=?",
+                            (day,),
+                        ).fetchone()
+                        used = row[0] if row else 0
+            except sqlite3.Error as exc:
+                raise RequestBudgetError("Could not read API request usage.") from exc
+        return {
+            "date_utc": day,
+            "requests_used": used,
+            "daily_limit": self.daily_limit,
+            "requests_remaining": max(0, self.daily_limit - used),
+            "resets_at_utc": (now.replace(hour=0, minute=0, second=0, microsecond=0)
+                              .replace(day=now.day) ).isoformat().replace("+00:00", "Z"),
+        }
