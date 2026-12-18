@@ -12,6 +12,15 @@ class FakeClient:
         self.database_path = database_path
 
 
+def _fast_budget(path, limit):
+    clock = [datetime(2026, 12, 18, 12, 0, tzinfo=timezone.utc)]
+
+    def sleep(seconds):
+        clock[0] += timedelta(seconds=seconds)
+
+    return DailyRequestBudget(path, limit, clock=lambda: clock[0], sleeper=sleep)
+
+
 def _seed_verified_fixtures(path, count=5):
     initialize(path)
     kickoff = (datetime.now(timezone.utc) + timedelta(days=2)).isoformat().replace("+00:00", "Z")
@@ -40,7 +49,7 @@ def test_daily_job_allocates_remaining_budget_across_all_phases(tmp_path, monkey
     path = str(tmp_path / "daily.db")
     _seed_verified_fixtures(path)
     monkeypatch.setenv("API_FOOTBALL_DAILY_REQUEST_LIMIT", "10")
-    budget = DailyRequestBudget(path, 10)
+    budget = _fast_budget(path, 10)
     fixture_calls = []
     forecast_calls = []
     outcome_calls = []
@@ -86,7 +95,7 @@ def test_daily_job_clamps_fixture_sync_to_available_budget(tmp_path, monkeypatch
     path = str(tmp_path / "small-budget.db")
     _seed_verified_fixtures(path)
     monkeypatch.setenv("API_FOOTBALL_DAILY_REQUEST_LIMIT", "2")
-    budget = DailyRequestBudget(path, 2)
+    budget = _fast_budget(path, 2)
     fixture_calls = []
     outcome_calls = []
 
