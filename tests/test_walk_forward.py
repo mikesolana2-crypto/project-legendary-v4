@@ -37,8 +37,10 @@ def test_walk_forward_uses_only_results_updated_before_target_kickoff():
 
     report = walk_forward_backtest(payload)
 
-    assert report["eligible_forecasts"] == 1
-    assert report["prior_history_matches"] == {"min": 4, "max": 4, "mean": 4.0}
+    # The late-updated match is still a valid target outcome itself, but
+    # it must not be used as history for the later same-kickoff target.
+    assert report["eligible_forecasts"] == 2
+    assert report["prior_history_matches"] == {"min": 2, "max": 4, "mean": 3.0}
     assert report["metrics"]["1x2_brier"] is not None
     assert report["baseline_metrics"]["1x2_brier"] is not None
     assert report["model_minus_baseline"]["1x2_brier"] == pytest.approx(
