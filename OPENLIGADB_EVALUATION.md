@@ -62,7 +62,7 @@ python -m providers.openligadb_stage bl1 2026 --database openligadb-staging.sqli
 python -m providers.openligadb_stage bl1 2026 --group 8 --database openligadb-staging.sqlite3
 ```
 
-The staging database is separate from `legendary.sqlite3`; it does not import
+The full-season command intentionally creates a fresh snapshot on each manual\nrun; retain the local SQLite file rather than repeatedly rerunning it. The\nmatchday-specific command uses the provider's per-group change marker for cache\nvalidation. The staging database is separate from `legendary.sqlite3`; it does not import
 fixtures or scores into the core database. The command is manual, not scheduled.
 Run it sparingly, keep the local cache, and do not automate frequent polling.
 
