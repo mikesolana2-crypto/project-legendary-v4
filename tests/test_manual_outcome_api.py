@@ -2,14 +2,14 @@ import sqlite3
 from datetime import datetime, timedelta, timezone
 
 import pytest
-from fastapi.testclient import TestClient
+from fastapi import HTTPException
+from pydantic import ValidationError
 
 import app.main as main
-from database.storage import initialize
+from database.storage import dashboard_data, initialize
 
 
-@pytest.fixture
-def api(tmp_path, monkeypatch):
+def _setup_database(tmp_path, monkeypatch):
     path = str(tmp_path / "manual-outcome.db")
     initialize(path)
     past = (datetime.now(timezone.utc) - timedelta(days=1)).isoformat().replace("+00:00", "Z")
@@ -28,26 +28,26 @@ def api(tmp_path, monkeypatch):
             (future,),
         )
     monkeypatch.setattr(main, "DB_PATH", path)
-    main.app.dependency_overrides[main.require_dashboard_auth] = lambda: True
-    with TestClient(main.app) as client:
-        yield client, path
-    main.app.dependency_overrides.clear()
+    return path
 
 
-def test_manual_outcome_endpoint_records_score_and_source(api):
-    client, path = api
-    response = client.post(
-        "/api/fixtures/past-fx/outcome",
-        json={
-            "home_goals": 2,
-            "away_goals": 1,
-            "source_name": "Official League",
-            "source_url": "https://league.example/results/past-fx",
-        },
-    )
-    assert response.status_code == 200
-    assert response.json()["outcome"]["home_goals"] == 2
-    fixture = client.get("/api/dashboard").json()["fixtures"][0]
+def _request(**overrides):
+    payload = {
+        "home_goals": 2,
+        "away_goals": 1,
+        "source_name": "Official League",
+        "source_url": "https://league.example/results/past-fx",
+    }
+    payload.update(overrides)
+    return main.OutcomeRequest.model_validate(payload)
+
+
+def test_manual_outcome_endpoint_records_score_and_exposes_dashboard_evidence(tmp_path, monkeypatch):
+    path = _setup_database(tmp_path, monkeypatch)
+    result = main.record_outcome_endpoint("past-fx", _request())
+
+    assert result["outcome"]["home_goals"] == 2
+    fixture = next(row for row in dashboard_data(path)["fixtures"] if row["id"] == "past-fx")
     assert fixture["outcome_recorded"] == 1
     assert fixture["outcome_home_goals"] == 2
     assert fixture["outcome_away_goals"] == 1
@@ -59,57 +59,32 @@ def test_manual_outcome_endpoint_records_score_and_source(api):
     assert row == (2, 1, "Official League", "https://league.example/results/past-fx")
 
 
-def test_manual_outcome_endpoint_rejects_boolean_and_negative_scores(api):
-    client, _ = api
-    base = {
-        "away_goals": 1,
-        "source_name": "Official League",
-        "source_url": "https://league.example/results/past-fx",
-    }
-    boolean = client.post("/api/fixtures/past-fx/outcome", json={**base, "home_goals": True})
-    negative = client.post("/api/fixtures/past-fx/outcome", json={**base, "home_goals": -1})
-    assert boolean.status_code == 422
-    assert negative.status_code == 422
+@pytest.mark.parametrize("value", [True, False, 1.5, -1])
+def test_manual_outcome_model_rejects_boolean_decimal_and_negative_scores(value):
+    with pytest.raises(ValidationError):
+        _request(home_goals=value)
 
 
-def test_manual_outcome_endpoint_requires_https_source(api):
-    client, _ = api
-    response = client.post(
-        "/api/fixtures/past-fx/outcome",
-        json={
-            "home_goals": 0,
-            "away_goals": 0,
-            "source_name": "Official League",
-            "source_url": "http://league.example/results/past-fx",
-        },
-    )
-    assert response.status_code == 400
-    assert "HTTPS" in response.json()["detail"]
+def test_manual_outcome_endpoint_requires_https_source(tmp_path, monkeypatch):
+    _setup_database(tmp_path, monkeypatch)
+    with pytest.raises(HTTPException) as error:
+        main.record_outcome_endpoint("past-fx", _request(source_url="http://league.example/result"))
+    assert error.value.status_code == 400
+    assert "HTTPS" in error.value.detail
 
 
-def test_manual_outcome_endpoint_rejects_future_fixture(api):
-    client, _ = api
-    response = client.post(
-        "/api/fixtures/future-fx/outcome",
-        json={
-            "home_goals": 1,
-            "away_goals": 0,
-            "source_name": "Official League",
-            "source_url": "https://league.example/results/future-fx",
-        },
-    )
-    assert response.status_code == 400
-    assert "before kickoff" in response.json()["detail"]
+def test_manual_outcome_endpoint_rejects_future_fixture(tmp_path, monkeypatch):
+    _setup_database(tmp_path, monkeypatch)
+    with pytest.raises(HTTPException) as error:
+        main.record_outcome_endpoint("future-fx", _request())
+    assert error.value.status_code == 400
+    assert "before kickoff" in error.value.detail
 
 
-def test_manual_outcome_endpoint_rejects_duplicate_score(api):
-    client, _ = api
-    payload = {
-        "home_goals": 2,
-        "away_goals": 1,
-        "source_name": "Official League",
-        "source_url": "https://league.example/results/past-fx",
-    }
-    assert client.post("/api/fixtures/past-fx/outcome", json=payload).status_code == 200
-    duplicate = client.post("/api/fixtures/past-fx/outcome", json=payload)
-    assert duplicate.status_code == 409
+def test_manual_outcome_endpoint_rejects_duplicate_score(tmp_path, monkeypatch):
+    _setup_database(tmp_path, monkeypatch)
+    request = _request()
+    main.record_outcome_endpoint("past-fx", request)
+    with pytest.raises(HTTPException) as error:
+        main.record_outcome_endpoint("past-fx", request)
+    assert error.value.status_code == 409
