@@ -53,7 +53,7 @@ if __name__ == "__main__":
     report = run(args.database, args.league_shortcut, args.season,
                  args.group, args.min_team_history)
     rendered = (backtest_csv(report) if args.format == "csv"
-                else json.dumps(report, indent=2, allow_nan=False) + "\\n")
+                else json.dumps(report, indent=2, allow_nan=False) + "\n")
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(rendered, encoding="utf-8", newline="")
