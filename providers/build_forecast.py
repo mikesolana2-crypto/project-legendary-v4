@@ -17,6 +17,7 @@ from database.storage import initialize
 from engine.expected_goals import estimate_expected_goals
 from engine.forecast import create_forecast
 from providers.api_football import ApiFootballClient
+from providers.local_form import local_form_report
 from providers.team_cache import cached_team_statistics
 
 
@@ -71,6 +72,12 @@ def build(database_path: str, fixture_id: str, client: ApiFootballClient | None 
     if captured >= kickoff:
         raise ValueError("statistics_collection_finished_after_kickoff")
     estimates = estimate_expected_goals(home_stats, away_stats)
+
+    # Local form is derived only from outcomes already stored in this
+    # database. It is included as transparent context, not used to alter
+    # lambdas or probabilities until separately validated out of sample.
+    form_report = local_form_report(database_path, fixture_id, captured, limit=5)
+
     statistics_endpoint = "https://v3.football.api-sports.io/teams/statistics"
     source_requests = [
         {
@@ -104,6 +111,8 @@ def build(database_path: str, fixture_id: str, client: ApiFootballClient | None 
         },
         "source_requests": source_requests,
         "estimator": estimates,
+        "recent_form": form_report,
+        "recent_form_usage": "descriptive_only_not_used_in_probabilities",
         "home_team_statistics": home_stats,
         "away_team_statistics": away_stats,
     }
@@ -114,14 +123,14 @@ def build(database_path: str, fixture_id: str, client: ApiFootballClient | None 
         database_path=database_path,
         fixture_id=fixture_id,
         snapshot_payload=snapshot,
-        source_name="API-Football team statistics (both teams)",
+        source_name="API-Football team statistics (both teams) plus local recorded form",
         source_url=source_url,
         captured_at_utc=captured.isoformat().replace("+00:00", "Z"),
         home_lambda=estimates["home_lambda"],
         away_lambda=estimates["away_lambda"],
         model_version="goal-average-shrinkage-poisson-0.2.0",
     )
-    return {"estimates": estimates, "forecast": result}
+    return {"estimates": estimates, "recent_form": form_report, "forecast": result}
 
 
 if __name__ == "__main__":
