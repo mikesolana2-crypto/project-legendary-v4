@@ -1,6 +1,7 @@
 """SQLite storage helpers for the local research application."""
 from __future__ import annotations
 
+import json
 import sqlite3
 from pathlib import Path
 
@@ -50,10 +51,22 @@ def dashboard_data(database_path: str = "legendary.sqlite3") -> dict:
         """)]
         predictions = [dict(row) for row in db.execute("""
             SELECT p.id, p.fixture_id, p.created_at_utc, p.model_version,
-                   p.probabilities_json, f.home_team, f.away_team, f.kickoff_utc
+                   p.probabilities_json, f.home_team, f.away_team, f.kickoff_utc,
+                   ds.payload_json AS snapshot_payload_json
             FROM predictions p JOIN fixtures f ON f.id = p.fixture_id
+            LEFT JOIN data_snapshots ds ON ds.id = p.snapshot_id
             ORDER BY p.created_at_utc DESC LIMIT 100
         """)]
+        for prediction in predictions:
+            raw_snapshot = prediction.pop("snapshot_payload_json", None)
+            try:
+                snapshot = json.loads(raw_snapshot) if raw_snapshot else {}
+            except (TypeError, ValueError):
+                snapshot = {}
+            form = snapshot.get("recent_form") if isinstance(snapshot, dict) else None
+            prediction["recent_form"] = form if isinstance(form, dict) else None
+            usage = snapshot.get("recent_form_usage") if isinstance(snapshot, dict) else None
+            prediction["recent_form_usage"] = usage if isinstance(usage, str) else None
     return {
         "fixtures": fixtures,
         "verification_queue": verification_queue,
