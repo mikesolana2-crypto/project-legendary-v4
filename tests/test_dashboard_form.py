@@ -1,0 +1,57 @@
+import json
+import sqlite3
+
+from database.storage import dashboard_data, initialize
+
+
+def _database(tmp_path, snapshot_payload):
+    path = str(tmp_path / "dashboard.db")
+    initialize(path)
+    with sqlite3.connect(path) as db:
+        db.execute(
+            """INSERT INTO fixtures VALUES
+               ('fx','League','Home FC','Away FC','2099-01-01T20:00:00Z',
+                'Official','https://official.example/fx','2098-12-31T10:00:00Z','verified')"""
+        )
+        db.execute(
+            """INSERT INTO data_snapshots
+               (id, fixture_id, captured_at_utc, source_name, source_url, payload_json, content_sha256)
+               VALUES ('snap','fx','2098-12-31T12:00:00Z','Official',
+                       'https://official.example/data',?,'not-needed-for-dashboard')""",
+            (snapshot_payload,),
+        )
+        db.execute(
+            """INSERT INTO predictions
+               (id, fixture_id, snapshot_id, created_at_utc, model_version,
+                home_lambda, away_lambda, probabilities_json)
+               VALUES ('pred','fx','snap','2098-12-31T12:01:00Z','test-model',
+                       1.2,0.8,'{}')"""
+        )
+    return path
+
+
+def test_dashboard_returns_only_recent_form_summary_from_snapshot(tmp_path):
+    form = {
+        "home": {"matches": 5, "wins": 3, "draws": 1, "losses": 1,
+                 "goals_for": 9, "goals_against": 4, "fixture_ids": ["a", "b"]},
+        "away": {"matches": 4, "wins": 1, "draws": 2, "losses": 1,
+                 "goals_for": 5, "goals_against": 5, "fixture_ids": ["c"]},
+    }
+    payload = json.dumps({
+        "recent_form": form,
+        "recent_form_usage": "descriptive_only_not_used_in_probabilities",
+        "large_provider_payload": {"unused": "not exposed by dashboard"},
+    })
+    result = dashboard_data(_database(tmp_path, payload))
+    prediction = result["predictions"][0]
+    assert prediction["recent_form"] == form
+    assert prediction["recent_form_usage"] == "descriptive_only_not_used_in_probabilities"
+    assert "large_provider_payload" not in prediction
+    assert "snapshot_payload_json" not in prediction
+
+
+def test_dashboard_handles_legacy_and_malformed_snapshot_payloads(tmp_path):
+    path = _database(tmp_path, "{not-json")
+    result = dashboard_data(path)
+    assert result["predictions"][0]["recent_form"] is None
+    assert result["predictions"][0]["recent_form_usage"] is None
