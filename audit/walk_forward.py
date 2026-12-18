@@ -6,7 +6,7 @@ last-update timestamps are strictly before each target kickoff.
 from __future__ import annotations
 
 import math
-from collections import Counter
+from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -67,6 +67,29 @@ def _normalize(payload: dict) -> tuple[list[dict], list[dict], list[str]]:
     matches = []
     invalid = []
 
+    # When a match omits timeZoneID, reuse a unique provider-supplied zone
+    # observed on another home fixture for that same team and season.
+    home_timezone_candidates: dict[tuple[str, str], set[str]] = defaultdict(set)
+    for candidate in data:
+        if not isinstance(candidate, dict):
+            continue
+        candidate_team = candidate.get("team1")
+        candidate_name = (
+            candidate_team.get("teamName").strip()
+            if isinstance(candidate_team, dict)
+            and isinstance(candidate_team.get("teamName"), str)
+            else ""
+        )
+        candidate_league = candidate.get("leagueShortcut")
+        candidate_season = candidate.get("leagueSeason")
+        candidate_timezone = candidate.get("timeZoneID")
+        if (candidate_name and isinstance(candidate_league, str)
+                and candidate_season is not None
+                and candidate_timezone in _PROVIDER_TIMEZONES):
+            home_timezone_candidates[
+                (f"{candidate_league}:{candidate_season}", candidate_name)
+            ].add(candidate_timezone)
+
     for index, row in enumerate(data):
         if not isinstance(row, dict):
             invalid.append({"index": index, "reason": "match_not_object"})
@@ -103,15 +126,26 @@ def _normalize(payload: dict) -> tuple[list[dict], list[dict], list[str]]:
         if score is None:
             invalid.append({"index": index, "reason": "invalid_or_missing_final_score"})
             continue
+        competition_key = f"{competition}:{season}"
+        provider_timezone = row.get("timeZoneID")
+        timezone_inferred = False
+        if not provider_timezone:
+            candidates = home_timezone_candidates.get(
+                (competition_key, teams[0]["teamName"].strip()), set()
+            )
+            if len(candidates) == 1:
+                provider_timezone = next(iter(candidates))
+                timezone_inferred = True
         try:
-            recorded = _aware(row.get("lastUpdateDateTime"), row.get("timeZoneID"))
+            recorded = _aware(row.get("lastUpdateDateTime"), provider_timezone)
         except (TypeError, ValueError):
             recorded = None
         matches.append({
             "match_id": str(match_id),
-            "competition": f"{competition}:{season}",
+            "competition": competition_key,
             "kickoff": kickoff,
             "recorded": recorded,
+            "timezone_inferred": timezone_inferred,
             "home_team": teams[0]["teamName"].strip(),
             "away_team": teams[1]["teamName"].strip(),
             "home_goals": score[0],
@@ -198,6 +232,7 @@ def walk_forward_backtest(
     competitions = sorted({row["competition"] for row in matches})
     dated_matches = [row["kickoff"] for row in matches]
     no_update_timestamp = sum(row["recorded"] is None for row in matches)
+    inferred_timezone_matches = sum(row["timezone_inferred"] for row in matches)
     dataset_diagnostics = {
         "raw_records": raw_records,
         "valid_finished_matches": len(matches),
@@ -211,6 +246,7 @@ def walk_forward_backtest(
             "last": max(dated_matches).isoformat().replace("+00:00", "Z") if dated_matches else None,
         },
         "matches_without_update_timestamp": no_update_timestamp,
+        "inferred_update_timezone_matches": inferred_timezone_matches,
         "update_timestamp_coverage": (len(matches) - no_update_timestamp) / len(matches) if matches else None,
     }
     data_quality_warnings = []
@@ -224,8 +260,13 @@ def walk_forward_backtest(
         )
     if no_update_timestamp:
         data_quality_warnings.append(
-            f"{no_update_timestamp} result(s) lack lastUpdateDateTime and cannot be used "
-            "as historical outcomes or prior features."
+            f"{no_update_timestamp} result(s) lack a safely interpretable lastUpdateDateTime "
+            "and cannot be used as historical outcomes or prior features."
+        )
+    if inferred_timezone_matches:
+        data_quality_warnings.append(
+            f"{inferred_timezone_matches} update timestamp(s) used a unique timeZoneID "
+            "observed on another home fixture for the same team and season."
         )
     if len(competitions) > 1:
         data_quality_warnings.append(
