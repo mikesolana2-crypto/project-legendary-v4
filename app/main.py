@@ -27,7 +27,7 @@ from database.storage import dashboard_data, initialize
 
 DB_PATH = os.getenv("LEGENDARY_DB", "legendary.sqlite3")
 OPENFOOT_STAGING_PATH = os.getenv("OPENFOOT_STAGING_DB", "openfoot-staging-full.sqlite3")
-security = HTTPBasic()
+security = HTTPBasic(auto_error=False)
 logger = logging.getLogger("legendary.scheduler")
 initialize(DB_PATH)
 
@@ -84,7 +84,7 @@ app = FastAPI(
 )
 
 
-def require_dashboard_auth(credentials: HTTPBasicCredentials = Depends(security)):
+def require_dashboard_auth(credentials: HTTPBasicCredentials | None = Depends(security)):
     expected_user = os.getenv("DASHBOARD_USERNAME")
     expected_password = os.getenv("DASHBOARD_PASSWORD")
     production = os.getenv("APP_ENV", "development").lower() == "production"
@@ -92,6 +92,12 @@ def require_dashboard_auth(credentials: HTTPBasicCredentials = Depends(security)
         if production:
             raise HTTPException(status_code=503, detail="Dashboard authentication is not configured.")
         return True
+    if credentials is None:
+        raise HTTPException(
+            status_code=401,
+            detail="Dashboard credentials are required",
+            headers={"WWW-Authenticate": "Basic"},
+        )
     valid_user = secrets.compare_digest(credentials.username, expected_user)
     valid_password = secrets.compare_digest(credentials.password, expected_password)
     if not (valid_user and valid_password):
