@@ -1,8 +1,7 @@
-# Re-run the initial historical evaluation after the OpenLigaDB timestamp parser fix.
+# Multi-season historical evaluation for Project Legendary.
 name: OpenLigaDB historical backtest
 
-# The main-branch push trigger is intentionally limited to workflow-file changes.
-# Merge this workflow revision to launch the one-time initial season evaluation.
+# Keep the push trigger narrow: this runs once when this workflow is intentionally revised.
 on:
   push:
     branches: [main]
@@ -15,10 +14,10 @@ on:
         required: true
         default: "bl1"
         type: string
-      season:
-        description: "Season starting year (for example: 2024 means 2024/25)"
+      seasons:
+        description: "Comma-separated season starting years (for example: 2022,2023,2024; maximum 5)"
         required: true
-        default: "2024"
+        default: "2022,2023,2024"
         type: string
 
 permissions:
@@ -31,11 +30,11 @@ concurrency:
 jobs:
   backtest:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     env:
       PYTHONPATH: .
       LEAGUE: ${{ inputs.league || 'bl1' }}
-      SEASON: ${{ inputs.season || '2024' }}
+      SEASONS: ${{ inputs.seasons || '2024' }}
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -53,34 +52,41 @@ jobs:
           python - <<'PY'
           import os
           import re
+
           if not re.fullmatch(r"[A-Za-z0-9_-]{2,16}", os.environ["LEAGUE"]):
               raise SystemExit("Invalid league shortcut")
-          if not re.fullmatch(r"\d{4}", os.environ["SEASON"]):
-              raise SystemExit("Season must be a four-digit starting year")
+          seasons = [value.strip() for value in os.environ["SEASONS"].split(",")]
+          if not 1 <= len(seasons) <= 5:
+              raise SystemExit("Provide between one and five seasons")
+          if any(not re.fullmatch(r"\\d{4}", value) for value in seasons):
+              raise SystemExit("Each season must be a four-digit starting year")
+          if len(set(seasons)) != len(seasons):
+              raise SystemExit("Duplicate seasons are not allowed")
           PY
 
-      - name: Stage free OpenLigaDB season snapshot
+      - name: Stage and evaluate each season
+        shell: bash
         run: |
+          set -euo pipefail
           mkdir -p artifacts
-          python -m providers.openligadb_stage "$LEAGUE" "$SEASON" \
-            --database "artifacts/openligadb-${LEAGUE}-${SEASON}.sqlite3"
+          IFS=',' read -ra SEASON_LIST <<< "$SEASONS"
+          for SEASON in "${SEASON_LIST[@]}"; do
+            SEASON="$(echo "$SEASON" | xargs)"
+            echo "Staging and evaluating ${LEAGUE} ${SEASON}"
+            DATABASE="artifacts/openligadb-${LEAGUE}-${SEASON}.sqlite3"
+            python -m providers.openligadb_stage "$LEAGUE" "$SEASON" --database "$DATABASE"
+            python -m audit.openligadb_backtest "$LEAGUE" "$SEASON" \
+              --database "$DATABASE" --format json \
+              --output "artifacts/backtest-${LEAGUE}-${SEASON}.json"
+            python -m audit.openligadb_backtest "$LEAGUE" "$SEASON" \
+              --database "$DATABASE" --format csv \
+              --output "artifacts/backtest-${LEAGUE}-${SEASON}.csv"
+          done
 
-      - name: Run walk-forward backtest (JSON)
-        run: |
-          python -m audit.openligadb_backtest "$LEAGUE" "$SEASON" \
-            --database "artifacts/openligadb-${LEAGUE}-${SEASON}.sqlite3" \
-            --format json --output "artifacts/backtest-${LEAGUE}-${SEASON}.json"
-
-      - name: Export diagnostics (CSV)
-        run: |
-          python -m audit.openligadb_backtest "$LEAGUE" "$SEASON" \
-            --database "artifacts/openligadb-${LEAGUE}-${SEASON}.sqlite3" \
-            --format csv --output "artifacts/backtest-${LEAGUE}-${SEASON}.csv"
-
-      - name: Upload snapshot and reports
+      - name: Upload snapshots and reports
         uses: actions/upload-artifact@v4
         with:
-          name: openligadb-backtest-${{ inputs.league || 'bl1' }}-${{ inputs.season || '2024' }}
+          name: openligadb-multi-season-backtests-${{ inputs.league || 'bl1' }}
           path: artifacts/
           if-no-files-found: error
           retention-days: 14
