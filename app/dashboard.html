@@ -87,7 +87,14 @@ function fixtureCard(f,needsVerification){
  const evidence=f.verification_source_name
   ?'<br>Verified against: '+esc(f.verification_source_name)+' · '+esc(f.verification_verified_at_utc)+'<br><a href="'+esc(f.verification_source_url)+'" target="_blank" rel="noopener noreferrer">Open verification evidence</a>'
   :'<br>Legacy verification · evidence not recorded';
- return '<article class="fixture"><div class="fixturetop"><span class="league">'+esc(f.competition)+'</span><span class="tag">'+(needsVerification?'UNVERIFIED':'VERIFIED')+'</span></div><div class="teams">'+esc(f.home_team)+' <span style="color:#a88bd1">vs</span> '+esc(f.away_team)+'</div><div class="meta">'+localKickoff(f.kickoff_utc)+'<br>Original provider: '+esc(f.source_name)+(needsVerification?'':evidence)+'</div>'+form+'</article>';
+ const hasOutcome=Number(f.outcome_recorded)===1;
+ const kickoffMs=new Date(f.kickoff_utc).getTime();
+ const canRecord=!needsVerification&&!hasOutcome&&Number.isFinite(kickoffMs)&&kickoffMs<=Date.now();
+ const outcomeSummary=hasOutcome
+  ?'<br>Recorded final score: <strong>'+esc(f.outcome_home_goals)+'–'+esc(f.outcome_away_goals)+'</strong> · '+esc(f.outcome_recorded_at_utc)+'<br>Result source: '+esc(f.outcome_source_name)+' · <a href="'+esc(f.outcome_source_url)+'" target="_blank" rel="noopener noreferrer">Open source</a>'
+  :'';
+ const outcomeForm=canRecord?'<div class="verifyform"><div class="small">After full-time, enter the official final score and source.</div><label>Home goals<input id="score-home-'+id+'" type="number" min="0" step="1" inputmode="numeric" placeholder="0"></label><label>Away goals<input id="score-away-'+id+'" type="number" min="0" step="1" inputmode="numeric" placeholder="0"></label><label>Official result source<input id="result-source-'+id+'" maxlength="200" placeholder="Official league or club"></label><label>Official result URL<input id="result-url-'+id+'" type="url" maxlength="2048" placeholder="https://…"></label><button onclick="recordOutcome(\''+id+'\')">Save final result</button></div>':'';
+ return '<article class="fixture"><div class="fixturetop"><span class="league">'+esc(f.competition)+'</span><span class="tag">'+(needsVerification?'UNVERIFIED':'VERIFIED')+'</span></div><div class="teams">'+esc(f.home_team)+' <span style="color:#a88bd1">vs</span> '+esc(f.away_team)+'</div><div class="meta">'+localKickoff(f.kickoff_utc)+'<br>Original provider: '+esc(f.source_name)+(needsVerification?'':evidence+outcomeSummary)+'</div>'+form+outcomeForm+'</article>';
 }
 function filteredQueue(){
  const q=document.getElementById("search").value.trim().toLowerCase(), league=document.getElementById("competition").value, sort=document.getElementById("sort").value;
@@ -107,6 +114,29 @@ async function verifyFixture(encodedId){
  const id=decodeURIComponent(encodedId), name=document.getElementById("source-"+id).value.trim(), url=document.getElementById("url-"+id).value.trim(), notes=document.getElementById("notes-"+id).value.trim();
  if(!name||!url.startsWith("https://")){document.getElementById("error").textContent="Enter the official source name and a valid HTTPS URL.";return;}
  try{const r=await fetch("/api/fixtures/"+encodeURIComponent(id)+"/verify",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({source_name:name,source_url:url,notes})});if(!r.ok){const b=await r.json();throw new Error(b.detail||"Verification failed");}await load();}catch(e){document.getElementById("error").textContent=e.message;}
+}
+async function recordOutcome(encodedId){
+ const id=decodeURIComponent(encodedId);
+ const homeText=document.getElementById("score-home-"+encodedId).value.trim();
+ const awayText=document.getElementById("score-away-"+encodedId).value.trim();
+ const sourceName=document.getElementById("result-source-"+encodedId).value.trim();
+ const sourceUrl=document.getElementById("result-url-"+encodedId).value.trim();
+ const home=Number(homeText),away=Number(awayText);
+ if(!/^\d+$/.test(homeText)||!Number.isSafeInteger(home)||home<0
+  ||!/^\d+$/.test(awayText)||!Number.isSafeInteger(away)||away<0){
+  document.getElementById("error").textContent="Enter whole, non-negative home and away scores.";return;
+ }
+ if(!sourceName||!sourceUrl.startsWith("https://")){
+  document.getElementById("error").textContent="Enter the official result source name and an HTTPS URL.";return;
+ }
+ try{
+  const response=await fetch("/api/fixtures/"+encodeURIComponent(id)+"/outcome",{
+   method:"POST",headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({home_goals:home,away_goals:away,source_name:sourceName,source_url:sourceUrl})
+  });
+  if(!response.ok){const body=await response.json();throw new Error(body.detail||"Could not save result");}
+  await load();
+ }catch(error){document.getElementById("error").textContent=error.message;}
 }
 function renderCrossProvider(report){
  const el=document.getElementById("crossProvider"), label=document.getElementById("crossProviderLabel");
