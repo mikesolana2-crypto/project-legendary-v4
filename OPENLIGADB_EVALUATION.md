@@ -94,6 +94,44 @@ This is an optional data-source evaluation. It is not enabled in the production
 forecast pipeline and does not replace the existing fixture-verification
 process.
 
+
+## Held-out Bundesliga 2025/26 evaluation
+
+A separate post-development holdout was run on the completed Bundesliga 2025/26
+season (`bl1:2025`), after the 2022/23–2024/25 development evaluation. The
+workflow completed on 18 December 2026.
+
+Dataset checks:
+
+- 306 finished matches; 306 valid records.
+- 0 invalid records and 0 duplicate match IDs.
+- 288 eligible forecasts; 18 excluded for insufficient earlier home/away team history.
+- 0 target results excluded for an invalid or pre-kickoff update timestamp.
+- Timestamp coverage: 100%. For 261 matches with a missing `timeZoneID`, the
+  evaluator used the unique recognized provider timezone seen on another home
+  fixture for that same team and season. This inference is explicitly counted
+  in the report; ambiguous cases remain unresolved.
+
+| Metric (lower is better) | Model | Baseline | Model minus baseline |
+|---|---:|---:|---:|
+| 1X2 Brier | 0.2068 | 0.2177 | -0.0109 |
+| 1X2 log loss | 1.0346 | 1.0792 | -0.0446 |
+| Over 2.5 Brier | 0.2359 | 0.2341 | +0.0018 |
+| Over 2.5 log loss | 0.6644 | 0.6614 | +0.0031 |
+| BTTS Brier | 0.2383 | 0.2385 | -0.0003 |
+| BTTS log loss | 0.6693 | 0.6701 | -0.0007 |
+
+The model beat the baseline on both 1X2 metrics and both BTTS metrics, but
+underperformed on both Over 2.5 metrics. Ten-bin calibration diagnostics also
+showed larger model gaps than baseline for home-win, away-win and Over 2.5
+probabilities; the model's draw and BTTS gaps were smaller.
+
+This is one league-season holdout, not proof of betting value or reliable live
+performance. Calibration bins remain noisy, and OpenLigaDB does not provide
+immutable historical snapshots. The inferred timezone count and provider
+limitations must be considered when interpreting the results. Investigate the
+Over 2.5 weakness and validate any changes on later, untouched data.
+
 ## Walk-forward probability calibration
 
 The walk-forward report includes ten fixed-width reliability bins for each
