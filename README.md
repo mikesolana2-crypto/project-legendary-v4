@@ -22,7 +22,7 @@ A research-only football fixture analysis and prediction system. V4 is designed 
 - Forecast creation with pre-kickoff timestamp enforcement.
 - Sourced final-score recording, API-Football result synchronization and Brier/log-loss audit.
 - Daily orchestration command for fixture sync, verified-fixture forecasts and completed results.
-- FastAPI read-only mobile dashboard and HTTP Basic authentication support, including expected-goal rates, source evidence and recent-form context for saved forecasts.
+- FastAPI read-only mobile dashboard and HTTP Basic authentication support, including expected-goal rates, source evidence, readable probability percentages, top model scorelines and recent-form context for saved forecasts.
 - GitHub Actions test workflow and Dockerfile.
 
 ## Run locally

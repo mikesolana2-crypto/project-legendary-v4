@@ -46,6 +46,9 @@ def test_dashboard_returns_only_recent_form_summary_from_snapshot(tmp_path):
     prediction = result["predictions"][0]
     assert prediction["recent_form"] == form
     assert prediction["home_lambda"] == 1.2
+    assert len(prediction["top_scorelines"]) == 5
+    assert prediction["top_scorelines"][0]["home_goals"] == 1
+    assert prediction["top_scorelines"][0]["away_goals"] == 0
     assert prediction["away_lambda"] == 0.8
     assert prediction["snapshot_source_name"] == "Official"
     assert prediction["snapshot_source_url"] == "https://official.example/data"

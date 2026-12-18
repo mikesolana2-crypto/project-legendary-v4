@@ -5,6 +5,8 @@ import json
 import sqlite3
 from pathlib import Path
 
+from engine.poisson import top_scorelines
+
 SCHEMA = Path(__file__).with_name("schema.sql")
 
 
@@ -71,6 +73,14 @@ def dashboard_data(database_path: str = "legendary.sqlite3") -> dict:
             prediction["recent_form"] = form if isinstance(form, dict) else None
             usage = snapshot.get("recent_form_usage") if isinstance(snapshot, dict) else None
             prediction["recent_form_usage"] = usage if isinstance(usage, str) else None
+            try:
+                prediction["top_scorelines"] = top_scorelines(
+                    float(prediction["home_lambda"]),
+                    float(prediction["away_lambda"]),
+                    limit=5,
+                )
+            except (KeyError, TypeError, ValueError, ArithmeticError):
+                prediction["top_scorelines"] = []
     return {
         "fixtures": fixtures,
         "verification_queue": verification_queue,

@@ -71,3 +71,29 @@ def match_probabilities(home_lambda: float, away_lambda: float, max_goals: int =
         "max_goals": max_goals,
         "method": "independent_poisson_truncated_normalized",
     }
+
+
+def top_scorelines(
+    home_lambda: float,
+    away_lambda: float,
+    limit: int = 5,
+    max_goals: int = 12,
+) -> list[dict[str, float | int]]:
+    """Return the most likely exact scores from the same normalized matrix."""
+    if type(limit) is not int or not 1 <= limit <= 25:
+        raise ValueError("limit must be an integer between 1 and 25")
+    matrix = score_matrix(home_lambda, away_lambda, max_goals)
+    scores = [
+        (home_goals, away_goals, probability)
+        for home_goals, row in enumerate(matrix)
+        for away_goals, probability in enumerate(row)
+    ]
+    scores.sort(key=lambda item: (-item[2], item[0], item[1]))
+    return [
+        {
+            "home_goals": home_goals,
+            "away_goals": away_goals,
+            "probability": round(probability, 8),
+        }
+        for home_goals, away_goals, probability in scores[:limit]
+    ]
