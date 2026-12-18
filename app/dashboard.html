@@ -47,6 +47,7 @@ button{cursor:pointer;border:1px solid #7655ad;background:linear-gradient(135deg
   <div class="stat"><div class="statlabel">Awaiting review</div><div class="statvalue" id="queueCount">—</div><div class="statfoot">Provider imports · unverified</div></div>
   <div class="stat"><div class="statlabel">Saved forecasts</div><div class="statvalue" id="forecastCount">—</div><div class="statfoot">Timestamped records</div></div>
   <div class="stat"><div class="statlabel">Scored forecasts</div><div class="statvalue" id="scoredCount">—</div><div class="statfoot">Eligible audit sample</div></div>
+  <div class="stat"><div class="statlabel">API requests today</div><div class="statvalue" id="apiUsage">—</div><div class="statfoot" id="apiUsageFoot">UTC daily allowance</div></div>
  </div>
  <div class="toolbar">
   <input id="search" type="search" placeholder="Search teams or competitions…" aria-label="Search fixtures">
@@ -141,8 +142,10 @@ function renderAudit(a){
 async function load(){
  const status=document.getElementById("status"),error=document.getElementById("error");status.textContent="SYNCING";error.textContent="";
  try{
-  const [r,ar,cr]=await Promise.all([fetch("/api/dashboard"),fetch("/api/audit"),fetch("/api/cross-provider")]);if(!r.ok||!ar.ok||!cr.ok)throw new Error("Dashboard request failed ("+r.status+"/"+ar.status+"/"+cr.status+")");
-  const [d,a,c]=await Promise.all([r.json(),ar.json(),cr.json()]);dashboardData=d;
+  const [r,ar,cr,ur]=await Promise.all([fetch("/api/dashboard"),fetch("/api/audit"),fetch("/api/cross-provider"),fetch("/api/provider-usage")]);if(!r.ok||!ar.ok||!cr.ok||!ur.ok)throw new Error("Dashboard request failed ("+r.status+"/"+ar.status+"/"+cr.status+"/"+ur.status+")");
+  const [d,a,c,u]=await Promise.all([r.json(),ar.json(),cr.json(),ur.json()]);dashboardData=d;
+  document.getElementById("apiUsage").textContent=u.requests_used+" / "+u.daily_limit;
+  document.getElementById("apiUsageFoot").textContent=u.requests_remaining+" remaining · resets 00:00 UTC";
   renderCrossProvider(c);
   document.getElementById("verifiedCount").textContent=d.fixtures.length;
   document.getElementById("queueCount").textContent=d.verification_queue.length;
