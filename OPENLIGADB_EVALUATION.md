@@ -86,3 +86,14 @@ of live predictive performance.
 This is an optional data-source evaluation. It is not enabled in the production
 forecast pipeline and does not replace the existing fixture-verification
 process.
+
+
+## Walk-forward probability calibration
+
+The walk-forward report includes ten fixed-width reliability bins for each
+1X2 class, Over 2.5, and BTTS Yes, for both the model and historical baseline.
+Each non-empty bin reports its sample count, mean predicted probability,
+observed event frequency, and absolute calibration gap. Compare the mean
+probability with the observed frequency; sparse bins are noisy and must not be
+treated as proof of calibration. These are aggregate diagnostics, not
+individual-match predictions or a substitute for a larger untouched test set.
