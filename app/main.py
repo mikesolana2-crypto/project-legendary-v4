@@ -9,7 +9,7 @@ import os
 import secrets
 import sqlite3
 import uuid
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -78,12 +78,29 @@ async def lifespan(app: FastAPI):
             scheduler.shutdown(wait=False)
 
 
+_production = os.getenv("APP_ENV", "development").lower() == "production"
 app = FastAPI(
     title="Project Legendary V4",
-    version="0.2.0",
+    version="0.3.0",
     description="Research-only football forecast tracking.",
+    openapi_url=None if _production else "/openapi.json",
+    docs_url=None if _production else "/docs",
+    redoc_url=None,
     lifespan=lifespan,
 )
+
+
+@app.middleware("http")
+async def add_security_headers(request, call_next):
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+    if request.url.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
 
 
 def require_dashboard_auth(credentials: HTTPBasicCredentials | None = Depends(security)):
@@ -297,6 +314,108 @@ def dashboard():
     for prediction in data["predictions"]:
         prediction["probabilities"] = json.loads(prediction.pop("probabilities_json"))
     return data
+
+
+@app.get("/api/fixtures/search", dependencies=[Depends(require_dashboard_auth)])
+def search_fixtures(search: str = "", from_date: date | None = None,
+                    to_date: date | None = None, limit: int = 100):
+    """Search locally saved fixtures only; never contacts a data provider."""
+    term = search.strip()
+    if term and not 2 <= len(term) <= 100:
+        raise HTTPException(status_code=422, detail="Search must contain 2–100 characters.")
+    if (from_date is None) != (to_date is None):
+        raise HTTPException(status_code=422, detail="Provide both from_date and to_date.")
+    start = from_date or datetime.now(timezone.utc).date()
+    end = to_date or (start + timedelta(days=6))
+    if end < start or (end - start).days > 6:
+        raise HTTPException(status_code=422, detail="Date range must be 1–7 calendar days.")
+    if not 1 <= limit <= 200:
+        raise HTTPException(status_code=422, detail="limit must be between 1 and 200.")
+    tokens = [p for p in term.casefold().replace(" vs ", " ").replace(" v ", " ").split() if p]
+    clauses = ["date(kickoff_utc) >= ?", "date(kickoff_utc) <= ?"]
+    params: list[object] = [start.isoformat(), end.isoformat()]
+    for token in tokens:
+        clauses.append("instr(lower(home_team || ' ' || away_team || ' ' || competition), ?) > 0")
+        params.append(token)
+    with sqlite3.connect(DB_PATH) as db:
+        db.row_factory = sqlite3.Row
+        rows = db.execute(
+            "SELECT id, competition, home_team, away_team, kickoff_utc, source_name, "
+            "verification_status FROM fixtures WHERE " + " AND ".join(clauses) +
+            " ORDER BY kickoff_utc ASC LIMIT ?", (*params, limit)
+        ).fetchall()
+    fixtures = [dict(row) for row in rows]
+    return {"search": term or None, "from_date": start.isoformat(), "to_date": end.isoformat(),
+            "count": len(fixtures), "limit": limit, "fixtures": fixtures,
+            "cached": True, "provider_requests": 0,
+            "note": "Only fixtures already stored in V4 are searched; uncached matches are not discovered."}
+
+
+@app.get("/api/team-form", dependencies=[Depends(require_dashboard_auth)])
+def team_form(team: str, last: int = 5):
+    """Summarize saved verified outcomes; this descriptive sample is not a forecast."""
+    term = team.strip()
+    if not 2 <= len(term) <= 100:
+        raise HTTPException(status_code=422, detail="Team search must contain 2–100 characters.")
+    if not 3 <= last <= 20:
+        raise HTTPException(status_code=422, detail="last must be between 3 and 20.")
+    with sqlite3.connect(DB_PATH) as db:
+        db.row_factory = sqlite3.Row
+        candidates = db.execute(
+            """SELECT team FROM (
+                 SELECT home_team AS team FROM fixtures WHERE verification_status='verified'
+                 UNION SELECT away_team AS team FROM fixtures WHERE verification_status='verified'
+               ) WHERE instr(lower(team), lower(?)) > 0 ORDER BY team LIMIT 21""", (term,)
+        ).fetchall()
+        names = [r["team"] for r in candidates]
+        exact = [n for n in names if n.casefold() == term.casefold()]
+        if exact:
+            names = exact
+        if len(names) != 1:
+            return {"team": None, "candidates": names[:20], "ambiguous": len(names) > 1,
+                    "matches": [], "provider_requests": 0,
+                    "message": "Choose an exact team name from the candidates." if names
+                               else "No verified team matches that search."}
+        selected = names[0]
+        rows = db.execute(
+            """SELECT f.id, f.competition, f.home_team, f.away_team, f.kickoff_utc,
+                      o.home_goals, o.away_goals, o.recorded_at_utc, o.source_name, o.source_url
+               FROM fixtures f JOIN outcomes o ON o.fixture_id=f.id
+               WHERE f.verification_status='verified' AND (f.home_team=? OR f.away_team=?)
+               ORDER BY julianday(f.kickoff_utc) DESC LIMIT ?""",
+            (selected, selected, last)
+        ).fetchall()
+    matches = []
+    for row in rows:
+        item = dict(row)
+        is_home = item["home_team"] == selected
+        scored = item["home_goals"] if is_home else item["away_goals"]
+        conceded = item["away_goals"] if is_home else item["home_goals"]
+        item.update({"venue": "home" if is_home else "away",
+                     "opponent": item["away_team"] if is_home else item["home_team"],
+                     "goals_for": scored, "goals_against": conceded,
+                     "result": "W" if scored > conceded else "D" if scored == conceded else "L"})
+        matches.append(item)
+    played = len(matches)
+    wins = sum(m["result"] == "W" for m in matches)
+    draws = sum(m["result"] == "D" for m in matches)
+    losses = played - wins - draws
+    gf = sum(m["goals_for"] for m in matches)
+    ga = sum(m["goals_against"] for m in matches)
+    btts = sum(m["goals_for"] > 0 and m["goals_against"] > 0 for m in matches)
+    over25 = sum(m["goals_for"] + m["goals_against"] > 2 for m in matches)
+    return {"team": selected, "sample_requested": last, "sample_size": played,
+            "record": {"wins": wins, "draws": draws, "losses": losses},
+            "goals": {"for": gf, "against": ga,
+                      "for_per_match": round(gf / played, 3) if played else None,
+                      "against_per_match": round(ga / played, 3) if played else None},
+            "indicators": {"btts": btts, "btts_rate_pct": round(100*btts/played, 1) if played else None,
+                           "over_2_5": over25,
+                           "over_2_5_rate_pct": round(100*over25/played, 1) if played else None},
+            "matches": matches, "provider_requests": 0,
+            "data_source": "V4 locally recorded verified fixtures and final scores",
+            "limitations": ["Only locally recorded verified results are included.",
+                            "This descriptive sample is not a prediction or betting recommendation."]}
 
 
 @app.get("/api/audit", dependencies=[Depends(require_dashboard_auth)])

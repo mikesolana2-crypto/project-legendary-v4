@@ -73,7 +73,21 @@ button{cursor:pointer;border:1px solid #7655ad;background:linear-gradient(135deg
   <select id="sort" aria-label="Sort fixtures"><option value="soon">Kickoff: soonest</option><option value="league">Competition: A–Z</option><option value="teams">Teams: A–Z</option></select>
   <a class="export-link" href="/api/export/forecasts.csv">Export forecasts CSV</a><button onclick="load()">Refresh data</button>
  </div>
- <div id="error"></div>
+
+ <div class="sectionhead"><div><h2>Match search & historical form</h2><p>Search V4's saved fixtures and review verified results. No external data requests.</p></div><span class="count">LOCAL DATA ONLY</span></div>
+ <section class="panel">
+  <div class="manual-grid">
+   <label>Team, matchup or competition<input id="advanced-search" maxlength="100" placeholder="e.g. Arsenal vs Chelsea"></label>
+   <label>From date<input id="search-from" type="date"></label>
+   <label>To date<input id="search-to" type="date"></label>
+   <label>Team form<input id="team-form-search" maxlength="100" placeholder="Exact or partial team name"></label>
+   <label>Recent results<select id="team-form-last"><option value="5">Last 5</option><option value="10">Last 10</option><option value="15">Last 15</option><option value="20">Last 20</option></select></label>
+  </div>
+  <div class="manual-actions"><button onclick="searchSavedFixtures()">Search saved matches</button><button onclick="loadTeamForm()">Review team form</button></div>
+  <div id="advanced-search-results" class="search-results" style="margin-top:14px"><div class="muted">Search the locally stored fixture database.</div></div>
+  <div id="team-form-results" class="search-results" style="margin-top:14px"><div class="muted">Team form includes only verified results with recorded scores.</div></div>
+ </section>
+\n <div id="error"></div>
  <div class="sectionhead"><div><h2>Cross-provider comparison</h2><p>Read-only match identity and source consistency report.</p></div><span class="count" id="crossProviderLabel">Not loaded</span></div>
  <section class="panel" id="crossProvider"><div class="muted">Loading provider comparison…</div></section>
  <div class="sectionhead"><div><h2>Verification queue</h2><p>Confirm fixtures using an official league or club source.</p></div><span class="count" id="queueLabel">0 fixtures</span></div>
@@ -318,7 +332,38 @@ function renderAudit(a){
   +comparisons+calibration
   +'<div class="calibration">'+esc(a.sample_warning||a.interpretation||"Metrics are descriptive only.")+'</div>';
 }
-async function load(){
+
+async function searchSavedFixtures(){
+ const q=document.getElementById("advanced-search").value.trim();
+ const from=document.getElementById("search-from").value;
+ const to=document.getElementById("search-to").value;
+ const target=document.getElementById("advanced-search-results");
+ const params=new URLSearchParams();
+ if(q)params.set("search",q);if(from)params.set("from_date",from);if(to)params.set("to_date",to);
+ target.textContent="Searching saved fixtures…";
+ try{
+  const response=await fetch("/api/fixtures/search?"+params.toString());
+  const data=await response.json();if(!response.ok)throw new Error(data.detail||"Search failed.");
+  target.innerHTML='<div class="meta">'+esc(data.count)+' saved fixtures · '+esc(data.from_date)+' to '+esc(data.to_date)+' · provider requests: 0</div>'
+   +(data.fixtures.length?data.fixtures.map(f=>'<div class="prediction"><strong>'+esc(f.home_team)+' vs '+esc(f.away_team)+'</strong><div class="meta">'+esc(f.competition)+' · '+esc(localKickoff(f.kickoff_utc))+' · '+esc(f.verification_status)+'</div></div>').join(""):'<div class="muted">No matching saved fixtures. This search does not discover uncached matches.</div>');
+ }catch(e){target.textContent=e.message;}
+}
+async function loadTeamForm(){
+ const team=document.getElementById("team-form-search").value.trim();
+ const last=document.getElementById("team-form-last").value;
+ const target=document.getElementById("team-form-results");
+ if(!team){target.textContent="Enter a team name first.";return;}
+ target.textContent="Loading saved results…";
+ try{
+  const response=await fetch("/api/team-form?"+new URLSearchParams({team,last}));
+  const data=await response.json();if(!response.ok)throw new Error(data.detail||"Team form lookup failed.");
+  if(!data.team){target.innerHTML='<div class="muted">'+esc(data.message)+'</div>'+(data.candidates||[]).map(n=>'<button style="margin:5px" onclick="document.getElementById(\'team-form-search\').value='+JSON.stringify(n)+';loadTeamForm()">'+esc(n)+'</button>').join("");return;}
+  const r=data.record,g=data.goals,i=data.indicators;
+  target.innerHTML='<div class="teams">'+esc(data.team)+'</div><div class="meta">Last '+esc(data.sample_size)+' recorded matches · W-D-L '+esc(r.wins)+'-'+esc(r.draws)+'-'+esc(r.losses)+' · GF '+esc(g.for)+' / GA '+esc(g.against)+'</div><div class="meta">BTTS '+esc(i.btts_rate_pct??"N/A")+'% · Over 2.5 '+esc(i.over_2_5_rate_pct??"N/A")+'% · descriptive only, not a prediction</div>'
+   +data.matches.map(m=>'<div class="prediction"><strong>'+esc(m.result)+' · '+esc(m.home_team)+' '+esc(m.home_goals)+'–'+esc(m.away_goals)+' '+esc(m.away_team)+'</strong><div class="meta">'+esc(m.competition)+' · '+esc(localKickoff(m.kickoff_utc))+' · '+esc(m.source_name||"Recorded result")+'</div></div>').join("");
+ }catch(e){target.textContent=e.message;}
+}
+\nasync function load(){
  const status=document.getElementById("status"),error=document.getElementById("error");status.textContent="SYNCING";error.textContent="";
  try{
   const [r,ar,cr,ur]=await Promise.all([fetch("/api/dashboard"),fetch("/api/audit"),fetch("/api/cross-provider"),fetch("/api/provider-usage")]);if(!r.ok||!ar.ok||!cr.ok||!ur.ok)throw new Error("Dashboard request failed ("+r.status+"/"+ar.status+"/"+cr.status+"/"+ur.status+")");
