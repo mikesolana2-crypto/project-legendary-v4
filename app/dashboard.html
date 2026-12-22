@@ -357,7 +357,7 @@ async function loadTeamForm(){
  try{
   const response=await fetch("/api/team-form?"+new URLSearchParams({team,last}));
   const data=await response.json();if(!response.ok)throw new Error(data.detail||"Team form lookup failed.");
-  if(!data.team){target.innerHTML='<div class="muted">'+esc(data.message)+'</div>'+(data.candidates||[]).map(n=>'<button style="margin:5px" onclick="document.getElementById(\'team-form-search\').value='+JSON.stringify(n)+';loadTeamForm()">'+esc(n)+'</button>').join("");return;}
+  if(!data.team){target.innerHTML='<div class="muted">'+esc(data.message)+'</div>'+(data.candidates||[]).map(n=>'<div class="prediction">'+esc(n)+'</div>').join("");return;}
   const r=data.record,g=data.goals,i=data.indicators;
   target.innerHTML='<div class="teams">'+esc(data.team)+'</div><div class="meta">Last '+esc(data.sample_size)+' recorded matches · W-D-L '+esc(r.wins)+'-'+esc(r.draws)+'-'+esc(r.losses)+' · GF '+esc(g.for)+' / GA '+esc(g.against)+'</div><div class="meta">BTTS '+esc(i.btts_rate_pct??"N/A")+'% · Over 2.5 '+esc(i.over_2_5_rate_pct??"N/A")+'% · descriptive only, not a prediction</div>'
    +data.matches.map(m=>'<div class="prediction"><strong>'+esc(m.result)+' · '+esc(m.home_team)+' '+esc(m.home_goals)+'–'+esc(m.away_goals)+' '+esc(m.away_team)+'</strong><div class="meta">'+esc(m.competition)+' · '+esc(localKickoff(m.kickoff_utc))+' · '+esc(m.source_name||"Recorded result")+'</div></div>').join("");
