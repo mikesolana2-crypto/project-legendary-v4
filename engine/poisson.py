@@ -38,8 +38,8 @@ def _effective_max_goals(home_lambda: float, away_lambda: float, max_goals: int 
     away_rate = _validate_rate(away_lambda, "away_lambda")
     if max_goals is None:
         return max(_adaptive_max_goals(home_rate), _adaptive_max_goals(away_rate))
-    if type(max_goals) is not int or max_goals < 1:
-        raise ValueError("max_goals must be an integer >= 1")
+    if type(max_goals) is not int or not 1 <= max_goals <= 256:
+        raise ValueError("max_goals must be an integer between 1 and 256")
     return max_goals
 
 
