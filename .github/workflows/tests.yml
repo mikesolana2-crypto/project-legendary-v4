@@ -1,7 +1,10 @@
 name: tests
 
 on:
+  # Avoid spending Actions minutes on every isolated safety-branch commit.
+  # Pull requests and explicit workflow_dispatch still run the full suite.
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
