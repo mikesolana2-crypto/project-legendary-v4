@@ -125,3 +125,26 @@ BEFORE DELETE ON outcomes
 BEGIN
     SELECT RAISE(ABORT, 'outcome records are immutable');
 END;
+
+
+-- A fixture with immutable research records cannot be moved back into the
+-- unverified queue or have its identity/provenance silently rewritten.
+CREATE TRIGGER IF NOT EXISTS fixtures_no_verification_downgrade_after_research
+BEFORE UPDATE OF verification_status ON fixtures
+WHEN NEW.verification_status = 'unverified'
+ AND OLD.verification_status = 'verified'
+ AND (
+     EXISTS (SELECT 1 FROM predictions WHERE fixture_id = OLD.id)
+     OR EXISTS (SELECT 1 FROM outcomes WHERE fixture_id = OLD.id)
+ )
+BEGIN
+    SELECT RAISE(ABORT, 'fixture verification cannot be downgraded after research records exist');
+END;
+
+CREATE TRIGGER IF NOT EXISTS fixtures_identity_immutable_after_research
+BEFORE UPDATE OF competition, home_team, away_team, kickoff_utc, source_name, source_url, retrieved_at_utc ON fixtures
+WHEN EXISTS (SELECT 1 FROM predictions WHERE fixture_id = OLD.id)
+  OR EXISTS (SELECT 1 FROM outcomes WHERE fixture_id = OLD.id)
+BEGIN
+    SELECT RAISE(ABORT, 'fixture identity and provenance are immutable after research records exist');
+END;
