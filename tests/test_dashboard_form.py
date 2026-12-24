@@ -4,7 +4,7 @@ import sqlite3
 from database.storage import dashboard_data, initialize
 
 
-def _database(tmp_path, snapshot_payload):
+def _database(tmp_path, snapshot_payload, status="active"):
     path = str(tmp_path / "dashboard.db")
     initialize(path)
     with sqlite3.connect(path) as db:
@@ -23,9 +23,10 @@ def _database(tmp_path, snapshot_payload):
         db.execute(
             """INSERT INTO predictions
                (id, fixture_id, snapshot_id, created_at_utc, model_version,
-                home_lambda, away_lambda, probabilities_json)
+                home_lambda, away_lambda, probabilities_json, status)
                VALUES ('pred','fx','snap','2098-12-31T12:01:00Z','test-model',
-                       1.2,0.8,'{}')"""
+                       1.2,0.8,'{}',?)""",
+            (status,)
         )
     return path
 
@@ -67,9 +68,7 @@ def test_dashboard_handles_legacy_and_malformed_snapshot_payloads(tmp_path):
 
 
 def test_dashboard_exposes_forecast_status_for_candidate_filtering(tmp_path):
-    path = _database(tmp_path, "{}")
-    with sqlite3.connect(path) as db:
-        db.execute("UPDATE predictions SET status='superseded' WHERE id='pred'")
+    path = _database(tmp_path, "{}", status="superseded")
     prediction = dashboard_data(path)["predictions"][0]
     assert prediction["status"] == "superseded"
 
