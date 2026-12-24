@@ -77,6 +77,12 @@ class DailyRequestBudget:
                             db.rollback()
                             raise RequestBudgetError("Invalid stored API request timestamp; refusing request.")
                         elapsed = (now - previous.astimezone(timezone.utc)).total_seconds()
+                        if elapsed < 0:
+                            db.rollback()
+                            raise RequestBudgetError(
+                                "System clock moved backwards relative to the last provider request; "
+                                "refusing to send until UTC time is corrected."
+                            )
                         wait = MINIMUM_REQUEST_INTERVAL_SECONDS - elapsed
                         if wait > 0:
                             db.rollback()
