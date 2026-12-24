@@ -165,3 +165,21 @@ def test_daily_budget_limit_is_atomic_under_concurrent_reservations(tmp_path):
         assert db.execute(
             "SELECT request_count FROM api_request_usage"
         ).fetchone()[0] == 1
+
+
+
+def test_budget_fails_closed_when_clock_moves_backwards(tmp_path):
+    path = str(tmp_path / "clock-rollback.db")
+    clock_value = [datetime(2026, 12, 18, 12, 0, tzinfo=timezone.utc)]
+    budget = DailyRequestBudget(
+        path, 5, clock=lambda: clock_value[0],
+        sleeper=lambda _seconds: pytest.fail("must not wait on a clock rollback"),
+    )
+    assert budget.reserve() == 1
+    clock_value[0] -= timedelta(seconds=10)
+    with pytest.raises(RequestBudgetError, match="clock moved backwards"):
+        budget.reserve()
+    with sqlite3.connect(path) as db:
+        assert db.execute(
+            "SELECT request_count FROM api_request_usage WHERE request_date_utc='2026-12-18'"
+        ).fetchone()[0] == 1
