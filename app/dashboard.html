@@ -227,8 +227,9 @@ function forecastProvenanceMarkup(prediction){
   : "Expected-goal rates unavailable";
  const source=prediction.snapshot_source_name||"Source unavailable";
  const captured=prediction.snapshot_captured_at_utc||"unknown";
- const link=prediction.snapshot_source_url
-  ? '<a href="'+esc(prediction.snapshot_source_url)+'" target="_blank" rel="noopener noreferrer">Open source</a>'
+ const evidenceUrl=safeEvidenceUrl(prediction.snapshot_source_url);
+ const link=evidenceUrl
+  ? '<a href="'+evidenceUrl+'" target="_blank" rel="noopener noreferrer">Open source</a>'
   : "Source link unavailable";
  return '<div class="meta">'+esc(rates)+'<br>Evidence: '+esc(source)+' · captured '+esc(captured)
   +' · '+link+'</div>';
@@ -319,7 +320,8 @@ function renderWatchlist(predictions){
   const captured=esc(p.snapshot_captured_at_utc||p.created_at_utc||"unknown");
   const method=String(p.model_version||"").startsWith("manual-input-")?"MANUAL INPUT":"MODEL";
   const marketMarkup=markets.map(group=>'<div class="watchmeta"><strong>'+esc(group.name)+'</strong> · '+group.values.map(x=>esc(x.name)+' '+(x.value*100).toFixed(1)+'%').join(' · ')+'</div>').join("");
-  const sourceLink=p.snapshot_source_url&&/^https:\/\//i.test(p.snapshot_source_url)?'<a href="'+esc(p.snapshot_source_url)+'" target="_blank" rel="noopener noreferrer">Evidence source</a>':"Evidence URL unavailable";
+  const evidenceUrl=safeEvidenceUrl(p.snapshot_source_url);
+  const sourceLink=evidenceUrl?'<a href="'+evidenceUrl+'" target="_blank" rel="noopener noreferrer">Evidence source</a>':"Evidence URL unavailable";
   return '<div class="watchrow"><div><div class="watchmarket">'+esc(p.home_team)+' vs '+esc(p.away_team)+' <span class="watchflag">'+method+'</span></div><div class="watchmeta">'+esc(localKickoff(p.kickoff_utc))+rates+'<br>'+source+' · captured '+captured+' · '+sourceLink+'</div>'+marketMarkup+'</div><div class="watchprob">'+markets.length+'/3<br><span class="watchmeta">valid markets</span></div></div>';
  }).join("")+'<div class="calibration">Markets are shown in separate probability groups and are not ranked against one another. Groups that fail basic probability-sum checks are withheld. Estimates are not calibrated guarantees and do not account for bookmaker prices, confirmed lineups, injuries or every match-specific factor. Manual inputs are labelled separately. Research only — no wager recommendation.</div>';
 }
