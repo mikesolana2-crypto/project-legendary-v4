@@ -154,3 +154,25 @@ def test_sync_rejects_non_object_response_item(tmp_path):
     assert result["outcomes_recorded"] == 0
     assert result["identity_mismatches"] == 1
     assert result["still_pending"] == 1
+
+
+@pytest.mark.parametrize(
+    "fixture_status,goals",
+    [
+        (None, {"home": 2, "away": 1}),
+        ("FT", None),
+        ("FT", []),
+        ([], {"home": 2, "away": 1}),
+        ({"short": []}, {"home": 2, "away": 1}),
+    ],
+)
+def test_sync_keeps_malformed_status_or_goal_shapes_pending(tmp_path, fixture_status, goals):
+    path, kickoff = _database(tmp_path)
+    item = _item(kickoff)
+    item["fixture"]["status"] = fixture_status
+    item["goals"] = goals
+    result = sync(path, FakeClient([item]))
+    assert result["outcomes_recorded"] == 0
+    assert result["still_pending"] == 1
+    with sqlite3.connect(path) as db:
+        assert db.execute("SELECT COUNT(*) FROM outcomes").fetchone()[0] == 0
