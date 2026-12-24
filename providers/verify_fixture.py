@@ -4,10 +4,10 @@ from __future__ import annotations
 import argparse
 from datetime import datetime, timezone
 import sqlite3
-from urllib.parse import urlparse
 import uuid
 
 from database.storage import initialize
+from providers.source_validation import valid_https_source
 
 
 def verify(
@@ -17,12 +17,11 @@ def verify(
     evidence_url: str,
     notes: str = "",
 ) -> dict:
-    name = evidence_name.strip()
-    parsed = urlparse(evidence_url)
-    if not name:
+    if not isinstance(evidence_name, str) or not evidence_name.strip():
         raise ValueError("name the official source used for verification")
-    if parsed.scheme != "https" or not parsed.netloc:
-        raise ValueError("verification evidence must be an HTTPS URL")
+    if not valid_https_source(evidence_name, evidence_url):
+        raise ValueError("verification evidence must use a valid HTTPS URL without embedded credentials")
+    name = evidence_name.strip()
     if len(notes) > 1000:
         raise ValueError("verification notes must be 1000 characters or fewer")
 
