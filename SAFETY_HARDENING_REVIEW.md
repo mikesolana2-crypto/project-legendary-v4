@@ -23,6 +23,9 @@ This branch is an isolated proposal. It is not merged into `main`, and no produc
 - Validate provider response shapes, allowed endpoints, positive bounded IDs, timezone-aware kickoffs, UTC date consistency, distinct teams, season bounds, and text lengths before accepting provider fixtures.
 - Add shared HTTPS evidence validation, rejecting missing hosts, embedded credentials, malformed ports and whitespace.
 - Tighten Brier/log-loss input validation.
+- Escape spreadsheet formula-like CSV text after all leading whitespace, including Unicode and control whitespace, and cover the helper with regression tests.
+- Make provider fixture metadata append-only and reject invalid league/season/team identifiers at the database boundary.
+- Add duplicate-key guards to append-only verification, snapshot, prediction, outcome and provider-metadata tables so `INSERT OR REPLACE` cannot silently rewrite existing audit records.
 - Disable Render auto-deploy and the daily provider scheduler by default. The Render blueprint still specifies paid compute and persistent storage and is not compatible with the current $0/month constraint.
 
 ## Added regression coverage
@@ -37,6 +40,7 @@ This branch is an isolated proposal. It is not merged into `main`, and no produc
 - Provider request-budget clock rollback behavior and provider key/error handling.
 - Docker build-context exclusions for local data and credentials.
 - Unicode dashboard authentication, active-only watchlist candidate filtering and strict numeric probability rendering.
+- CSV formula-injection escaping across Unicode/control whitespace and append-only provider metadata / replace-style write protection.
 - Render blueprint safety assertion syntax.
 - HTTPS source validation.
 - Strict scoring-metric inputs.
