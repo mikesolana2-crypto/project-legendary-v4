@@ -105,14 +105,18 @@ def sync(
             continue
 
         item = items[0]
-        status = ((item.get("fixture") or {}).get("status") or {}).get("short")
-        goals = item.get("goals") or {}
+        fixture_data = item.get("fixture")
+        status_data = fixture_data.get("status") if isinstance(fixture_data, dict) else None
+        status = status_data.get("short") if isinstance(status_data, dict) else None
+        goals = item.get("goals")
+        if not isinstance(goals, dict):
+            goals = {}
         home_goals, away_goals = goals.get("home"), goals.get("away")
         valid_scores = (
             type(home_goals) is int and home_goals >= 0
             and type(away_goals) is int and away_goals >= 0
         )
-        if status not in FINAL_STATUSES or not valid_scores:
+        if not isinstance(status, str) or status not in FINAL_STATUSES or not valid_scores:
             pending += 1
             continue
         source_url = f"https://v3.football.api-sports.io/fixtures?id={provider_id}"
