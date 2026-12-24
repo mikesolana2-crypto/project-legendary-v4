@@ -77,4 +77,6 @@ def test_watchlist_excludes_superseded_and_missing_probability_values():
     html = ( __import__("pathlib").Path(__file__).resolve().parents[1]
              / "app" / "dashboard.html").read_text(encoding="utf-8")
     assert 'if(p.status!=="active")continue;' in html
-    assert 'probs[key]===null||probs[key]===undefined?NaN:Number(probs[key])' in html
+    assert 'function validProbability(value){return typeof value==="number"&&Number.isFinite(value)&&value>=0&&value<=1;}' in html
+    assert 'value:validProbability(probs[key])?probs[key]:NaN' in html
+    assert 'validProbability(probability)' in html
