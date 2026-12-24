@@ -143,7 +143,7 @@ Set `DASHBOARD_USERNAME` and `DASHBOARD_PASSWORD` to enable HTTP Basic authentic
 
 ## Container deployment
 
-A Dockerfile is included. A production host must provide a persistent writable volume mounted at `/data`, set `APP_ENV=production`, and configure dashboard credentials as platform secrets. Set `API_FOOTBALL_KEY` only if provider sync is enabled. Without persistent storage, SQLite data can disappear on restart or redeploy. The Render workspace is connected, but no services have been created and no deployment has been performed.
+A Dockerfile is included. A production host must provide a persistent writable volume mounted at `/data`, set `APP_ENV=production`, and configure dashboard credentials as platform secrets. Set `API_FOOTBALL_KEY` only if provider sync is enabled. Without persistent storage, SQLite data can disappear on restart or redeploy. The Render workspace is connected, but no services have been created and no deployment has been performed. The checked-in Render blueprint is deliberately manual-deploy only (`autoDeployTrigger: "off"`) and keeps the daily provider scheduler disabled by default. It still specifies paid compute and persistent disk, so it is **not** a $0/month deployment and must remain undeployed under the current cost constraint.
 
 ## Remaining work
 
