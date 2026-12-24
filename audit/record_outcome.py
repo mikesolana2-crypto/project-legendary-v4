@@ -7,9 +7,9 @@ from __future__ import annotations
 import argparse
 import sqlite3
 from datetime import datetime, timezone
-from urllib.parse import urlparse
 
 from database.storage import initialize
+from providers.source_validation import valid_https_source
 
 
 def record(database_path: str, fixture_id: str, home_goals: int, away_goals: int,
@@ -18,9 +18,8 @@ def record(database_path: str, fixture_id: str, home_goals: int, away_goals: int
         raise ValueError("goals must be integers")
     if home_goals < 0 or away_goals < 0:
         raise ValueError("goals cannot be negative")
-    parsed = urlparse(source_url)
-    if parsed.scheme != "https" or not parsed.netloc or not source_name.strip():
-        raise ValueError("result source name and HTTPS URL are required")
+    if not valid_https_source(source_name, source_url):
+        raise ValueError("result source name and valid HTTPS URL are required")
     now = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
     with sqlite3.connect(database_path) as db:
         fixture = db.execute(
