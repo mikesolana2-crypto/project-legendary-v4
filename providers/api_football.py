@@ -59,8 +59,13 @@ class ApiFootballClient:
         except RequestBudgetError as exc:
             raise ProviderError(str(exc)) from exc
 
+        normalized_endpoint = endpoint.strip("/")
+        if normalized_endpoint not in {"fixtures", "teams/statistics"}:
+            raise ProviderError("Unsupported API-Football endpoint.")
+        if not isinstance(params, dict):
+            raise ProviderError("Provider query parameters must be an object.")
         query = urlencode(params)
-        url = f"{BASE_URL}/{endpoint.lstrip('/')}?{query}"
+        url = f"{BASE_URL}/{normalized_endpoint}?{query}"
         request = Request(url, headers={"x-apisports-key": self.api_key})
         try:
             with urlopen(request, timeout=25) as response:
@@ -69,32 +74,68 @@ class ApiFootballClient:
             raise ProviderError(f"API-Football HTTP {exc.code}") from exc
         except (URLError, TimeoutError, json.JSONDecodeError) as exc:
             raise ProviderError(f"API-Football request failed: {exc}") from exc
+        if not isinstance(body, dict):
+            raise ProviderError("API-Football returned an invalid response shape.")
         errors = body.get("errors")
         if errors:
-            raise ProviderError(f"API-Football returned errors: {errors}")
+            # Do not echo arbitrary provider payloads into logs or API errors.
+            raise ProviderError("API-Football returned provider errors.")
+        if "response" not in body or not isinstance(body["response"], list):
+            raise ProviderError("API-Football response is missing a valid results list.")
         return body
 
+    @staticmethod
+    def _positive_int(value) -> int | None:
+        if isinstance(value, bool):
+            return None
+        if isinstance(value, int):
+            return value if value > 0 else None
+        if isinstance(value, str) and value.isdigit():
+            parsed = int(value)
+            return parsed if parsed > 0 else None
+        return None
+
     def fixtures_for_date(self, date: str) -> list[dict]:
+        try:
+            datetime.strptime(date, "%Y-%m-%d")
+        except (TypeError, ValueError) as exc:
+            raise ProviderError("Fixture date must use YYYY-MM-DD.") from exc
         body = self.get("fixtures", {"date": date, "timezone": "UTC"})
         source_url = f"{BASE_URL}/fixtures?date={date}&timezone=UTC"
         fixtures = []
-        for item in body.get("response", []):
-            fixture = item.get("fixture") or {}
-            teams = item.get("teams") or {}
-            league = item.get("league") or {}
-            home = teams.get("home") or {}
-            away = teams.get("away") or {}
-            fixture_id = fixture.get("id")
+        for item in body["response"]:
+            if not isinstance(item, dict):
+                continue
+            fixture = item.get("fixture")
+            teams = item.get("teams")
+            league = item.get("league")
+            if not all(isinstance(value, dict) for value in (fixture, teams, league)):
+                continue
+            home = teams.get("home")
+            away = teams.get("away")
+            if not isinstance(home, dict) or not isinstance(away, dict):
+                continue
+            fixture_id = self._positive_int(fixture.get("id"))
+            league_id = self._positive_int(league.get("id"))
+            season = self._positive_int(league.get("season"))
+            home_id = self._positive_int(home.get("id"))
+            away_id = self._positive_int(away.get("id"))
             kickoff = fixture.get("date")
+            try:
+                kickoff_at = datetime.fromisoformat(kickoff.replace("Z", "+00:00"))
+            except (AttributeError, TypeError, ValueError):
+                continue
+            if kickoff_at.tzinfo is None or kickoff_at.utcoffset() is None:
+                continue
             home_name = home.get("name")
             away_name = away.get("name")
             competition = league.get("name")
-            league_id = league.get("id")
-            season = league.get("season")
-            home_id = home.get("id")
-            away_id = away.get("id")
-            if not all((fixture_id, kickoff, home_name, away_name, competition,
-                        league_id, season, home_id, away_id)):
+            if not all(isinstance(value, str) and value.strip()
+                       for value in (home_name, away_name, competition)):
+                continue
+            if home_name.strip().casefold() == away_name.strip().casefold():
+                continue
+            if not all((fixture_id, league_id, season, home_id, away_id)):
                 continue
             fixtures.append({
                 "id": f"apifootball-{fixture_id}",
@@ -107,10 +148,10 @@ class ApiFootballClient:
                 "retrieved_at_utc": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
                 "verification_status": "unverified",
                 "provider_fixture_id": str(fixture_id),
-                "provider_league_id": int(league_id),
-                "season": int(season),
-                "provider_home_team_id": int(home_id),
-                "provider_away_team_id": int(away_id),
+                "provider_league_id": league_id,
+                "season": season,
+                "provider_home_team_id": home_id,
+                "provider_away_team_id": away_id,
             })
         return fixtures
 
