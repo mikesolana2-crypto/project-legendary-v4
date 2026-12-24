@@ -6,9 +6,9 @@ import json
 import sqlite3
 import uuid
 from datetime import datetime, timezone
-from urllib.parse import urlsplit
 
 from engine.poisson import match_probabilities
+from providers.source_validation import valid_https_source
 
 
 def utc_now() -> str:
@@ -32,12 +32,7 @@ def create_forecast(
     payload_text = json.dumps(snapshot_payload, sort_keys=True, separators=(",", ":"), allow_nan=False)
     digest = hashlib.sha256(payload_text.encode("utf-8")).hexdigest()
 
-    try:
-        source = urlsplit(source_url)
-        valid_source_url = source.scheme == "https" and bool(source.hostname)
-    except (TypeError, ValueError):
-        valid_source_url = False
-    if not isinstance(source_name, str) or not source_name.strip() or not valid_source_url:
+    if not valid_https_source(source_name, source_url):
         raise ValueError("source_provenance_required")
     if not isinstance(model_version, str) or not model_version.strip():
         raise ValueError("model_version_required")
