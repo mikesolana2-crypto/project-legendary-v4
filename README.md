@@ -160,6 +160,6 @@ A Dockerfile is included. A production host must provide a persistent writable v
 - [ ] Add xG/xGA where competition coverage supports it, injuries and confirmed lineups.
 - [x] Add automated result synchronization for completed API-Football fixtures.
 - [x] Add probability calibration bins and model/competition-segment audit metrics.
-- [x] Confirm a passing CI run after the Python import-path fix; CI also compiles modules and builds the Docker image.
+- [ ] Re-run the full CI workflow on the current hardening branch; an earlier historical pass does not validate these later changes.
 - [ ] Connect a persistent hosting target and deploy the dashboard. Render requires a paid web service for a persistent disk; the estimated smallest service is about $7/month plus $0.25/month for a 1 GB disk, subject to current pricing.
 - [x] Add a daily orchestration command; it still needs a scheduled host, provider key and independently verified fixtures.
