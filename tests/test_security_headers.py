@@ -39,3 +39,20 @@ def test_security_headers_are_added_to_error_responses_too():
         assert response.headers["Cache-Control"] == "no-store"
 
     asyncio.run(run())
+
+
+def test_unhandled_exceptions_return_generic_500_with_security_headers():
+    async def run():
+        async def explode(_request):
+            raise RuntimeError("private internal detail")
+
+        response = await security_headers(_request("/api/private"), explode)
+        assert response.status_code == 500
+        assert response.body == b'{"detail":"Internal server error"}'
+        assert response.headers["X-Content-Type-Options"] == "nosniff"
+        assert response.headers["X-Frame-Options"] == "DENY"
+        assert response.headers["Cache-Control"] == "no-store"
+        assert "frame-ancestors 'none'" in response.headers["Content-Security-Policy"]
+        assert b"private internal detail" not in response.body
+
+    asyncio.run(run())
