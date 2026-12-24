@@ -245,7 +245,7 @@ function probabilityMarkup(prediction){
  ];
  const body=groups.map(group=>{
   const rows=group.items.map(([label,key])=>{
-   const raw=p[key],value=raw===null||raw===undefined?NaN:Number(raw);
+   const value=validProbability(p[key])?p[key]:NaN;
    if(!Number.isFinite(value))return '<div class="probability-row"><div class="probability-head"><span>'+esc(label)+'</span><strong>—</strong></div></div>';
    const pct=Math.max(0,Math.min(1,value))*100;
    return '<div class="probability-row"><div class="probability-head"><span>'+esc(label)+'</span><strong>'+pct.toFixed(1)+'%</strong></div><div class="probability-track" aria-hidden="true"><span style="width:'+pct.toFixed(1)+'%"></span></div></div>';
@@ -258,8 +258,8 @@ function scorelineMarkup(prediction){
  const rows=Array.isArray(prediction.top_scorelines)?prediction.top_scorelines:[];
  if(!rows.length)return "";
  const chips=rows.slice(0,5).map(row=>{
-  const home=Number(row.home_goals),away=Number(row.away_goals),probability=Number(row.probability);
-  if(!Number.isInteger(home)||home<0||!Number.isInteger(away)||away<0||!Number.isFinite(probability))return "";
+  const home=row.home_goals,away=row.away_goals,probability=row.probability;
+  if(!Number.isInteger(home)||home<0||!Number.isInteger(away)||away<0||!validProbability(probability))return "";
   return '<span class="scoreline-chip"><strong>'+home+'–'+away+'</strong><span>'+(Math.max(0,Math.min(1,probability))*100).toFixed(1)+'%</span></span>';
  }).join("");
  return chips?'<div class="scoreline-wrap"><div class="scoreline-title">Most likely exact scores</div><div class="scoreline-list">'+chips+'</div><div class="probability-caption">Ranked model scorelines · not guaranteed outcomes</div></div>':"";
