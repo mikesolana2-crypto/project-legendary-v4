@@ -2,10 +2,12 @@ services:
   - type: web
     name: project-legendary-v4
     runtime: docker
+    # Paid compute plus persistent disk: incompatible with the $0/month target.
+    # Keep this blueprint undeployed until a zero-cost persistent option is approved.
     plan: 0.5c-512mb
     region: frankfurt
     branch: main
-    autoDeployTrigger: checksPass
+    autoDeployTrigger: off
     healthCheckPath: /api/health
     numInstances: 1
     disk:
@@ -20,7 +22,7 @@ services:
       - key: API_FOOTBALL_DAILY_REQUEST_LIMIT
         value: "100"
       - key: ENABLE_DAILY_RESEARCH
-        value: "true"
+        value: "false"
       - key: DASHBOARD_USERNAME
         sync: false
       - key: DASHBOARD_PASSWORD
