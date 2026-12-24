@@ -65,3 +65,53 @@ def test_fixture_identity_remains_editable_before_research_records(tmp_path):
         _fixture(db)
         db.execute("UPDATE fixtures SET source_name='Corrected Provider' WHERE id='fx'")
         assert db.execute("SELECT source_name FROM fixtures WHERE id='fx'").fetchone()[0] == "Corrected Provider"
+
+
+def test_replace_cannot_rewrite_append_only_research_records(tmp_path):
+    path = str(tmp_path / "no-replace.db")
+    initialize(path)
+    with sqlite3.connect(path) as db:
+        _fixture(db)
+        _prediction(db)
+        with pytest.raises(sqlite3.IntegrityError, match="immutable"):
+            db.execute(
+                """INSERT OR REPLACE INTO data_snapshots
+                   (id, fixture_id, captured_at_utc, source_name, source_url,
+                    payload_json, content_sha256)
+                   VALUES ('snap', 'fx', '2098-12-31T12:02:00Z', 'Changed',
+                           'https://changed.example', '{}', 'changed')"""
+            )
+        with pytest.raises(sqlite3.IntegrityError, match="immutable"):
+            db.execute(
+                """INSERT OR REPLACE INTO predictions
+                   (id, fixture_id, snapshot_id, created_at_utc, model_version,
+                    home_lambda, away_lambda, probabilities_json)
+                   VALUES ('pred', 'fx', 'snap', '2098-12-31T12:03:00Z',
+                           'changed-model', 2.0, 2.0, '{}')"""
+            )
+        db.execute(
+            """INSERT INTO outcomes
+               (fixture_id, recorded_at_utc, home_goals, away_goals, source_name, source_url)
+               VALUES ('fx', '2099-01-01T17:00:00Z', 1, 0, 'Official',
+                       'https://official.example/result')"""
+        )
+        with pytest.raises(sqlite3.IntegrityError, match="immutable"):
+            db.execute(
+                """INSERT OR REPLACE INTO outcomes
+                   (fixture_id, recorded_at_utc, home_goals, away_goals, source_name, source_url)
+                   VALUES ('fx', '2099-01-01T18:00:00Z', 9, 9, 'Changed',
+                           'https://changed.example/result')"""
+            )
+        db.execute(
+            """INSERT INTO fixture_verifications
+               (verification_id, fixture_id, source_name, source_url, verified_at_utc, method, notes)
+               VALUES ('verification-1', 'fx', 'Official',
+                       'https://official.example/fx', '2098-12-31T13:00:00Z', 'manual', 'checked')"""
+        )
+        with pytest.raises(sqlite3.IntegrityError, match="immutable"):
+            db.execute(
+                """INSERT OR REPLACE INTO fixture_verifications
+                   (verification_id, fixture_id, source_name, source_url, verified_at_utc, method, notes)
+                   VALUES ('verification-1', 'fx', 'Changed',
+                           'https://changed.example/fx', '2098-12-31T14:00:00Z', 'manual', 'rewritten')"""
+            )
