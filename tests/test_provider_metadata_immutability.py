@@ -59,3 +59,14 @@ def test_invalid_provider_fixture_metadata_is_rejected(tmp_path, values):
                    VALUES ('fx', ?, ?, ?, ?)""",
                 values,
             )
+
+
+def test_replace_cannot_rewrite_provider_fixture_metadata(tmp_path):
+    path = _database(tmp_path)
+    with sqlite3.connect(path) as db:
+        with pytest.raises(sqlite3.IntegrityError, match="immutable"):
+            db.execute(
+                """INSERT OR REPLACE INTO provider_fixture_metadata
+                   (fixture_id, league_id, season, home_team_id, away_team_id)
+                   VALUES ('fx', 40, 2027, 11, 21)"""
+            )
