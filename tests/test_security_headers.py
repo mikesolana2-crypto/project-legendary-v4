@@ -21,6 +21,8 @@ def test_security_headers_are_added_to_api_responses():
         assert response.headers["Referrer-Policy"] == "strict-origin-when-cross-origin"
         assert response.headers["Cache-Control"] == "no-store"
         assert "frame-ancestors 'none'" in response.headers["Content-Security-Policy"]
+        assert "object-src 'none'" in response.headers["Content-Security-Policy"]
+        assert "frame-src 'none'" in response.headers["Content-Security-Policy"]
         assert "camera=()" in response.headers["Permissions-Policy"]
 
     asyncio.run(run())
