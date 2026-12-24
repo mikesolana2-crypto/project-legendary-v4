@@ -264,7 +264,7 @@ def create_manual_forecast_endpoint(fixture_id: str, request: ManualForecastRequ
             captured_at_utc=captured,
             home_lambda=float(request.home_lambda),
             away_lambda=float(request.away_lambda),
-            model_version="manual-input-independent-poisson-0.1.0",
+            model_version="manual-input-independent-poisson-adaptive-tail-0.2.0",
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
