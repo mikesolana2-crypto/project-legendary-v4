@@ -9,3 +9,12 @@ __pycache__
 *.sqlite3
 *.db
 tests
+
+# Keep local research data, SQLite journals, and credentials out of image layers.
+*.sqlite
+*.sqlite-*
+*.sqlite3-*
+*.db-*
+*.log
+*.pem
+*.key
