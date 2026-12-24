@@ -83,7 +83,7 @@ button{cursor:pointer;border:1px solid #7655ad;background:linear-gradient(135deg
  </section>
  <div class="sectionhead"><div><h2>Verified fixtures</h2><p>Fixtures that passed the source verification step.</p></div><span class="count" id="verifiedLabel">0 fixtures</span></div>
  <section class="panel"><div id="fixtures" class="fixturelist"><div class="empty">Loading verified fixtures…</div></div></section>
- <div class="sectionhead"><div><h2>Research watchlist</h2><p>Upcoming verified fixtures ranked by their highest saved model estimate — a review queue, not betting advice.</p></div><span class="count" id="watchlistLabel">0 candidates</span></div>
+ <div class="sectionhead"><div><h2>Market research watchlist</h2><p>Upcoming verified fixtures with saved pre-kickoff estimates, shown by market with basic probability checks.</p></div><span class="count" id="watchlistLabel">0 candidates</span></div>
  <section class="panel" id="watchlist"><div class="muted">Waiting for verified pre-match forecasts…</div></section>
  <div class="lowergrid">
   <section>
@@ -284,31 +284,41 @@ function renderWatchlist(predictions){
   const previous=latest.get(p.fixture_id);
   if(!previous||new Date(previous.created_at_utc).getTime()<created)latest.set(p.fixture_id,p);
  }
+ const groups=[
+  {name:"1X2",items:[["Home win","home_win"],["Draw","draw"],["Away win","away_win"]],expected:1},
+  {name:"Goals total",items:[["Over 2.5","over_2_5"],["Under 2.5","under_2_5"]],expected:1},
+  {name:"Both teams score",items:[["Yes","btts_yes"],["No","btts_no"]],expected:1}
+ ];
  const candidates=[];
- const markets=[["Home win","home_win"],["Draw","draw"],["Away win","away_win"],["Over 2.5","over_2_5"],["Under 2.5","under_2_5"],["Both teams score — Yes","btts_yes"],["Both teams score — No","btts_no"]];
  for(const p of latest.values()){
-  const probs=p.probabilities||{};
-  const valid=markets.map(([name,key])=>({name,value:Number(probs[key])}))
-   .filter(x=>Number.isFinite(x.value)&&x.value>=0&&x.value<=1)
-   .sort((a,b)=>b.value-a.value);
-  if(!valid.length)continue;
-  const best=valid[0],home=Number(p.home_lambda),away=Number(p.away_lambda);
-  candidates.push({p,best,home,away});
+  const probs=p.probabilities||{},markets=[];
+  for(const group of groups){
+   const values=group.items.map(([name,key])=>({name,value:Number(probs[key])}));
+   if(values.every(x=>Number.isFinite(x.value)&&x.value>=0&&x.value<=1)){
+    const total=values.reduce((sum,x)=>sum+x.value,0);
+    if(Math.abs(total-group.expected)<=0.02)markets.push({name:group.name,values});
+   }
+  }
+  if(!markets.length)continue;
+  candidates.push({p,markets});
  }
- candidates.sort((a,b)=>b.best.value-a.best.value);
+ candidates.sort((a,b)=>new Date(a.p.kickoff_utc)-new Date(b.p.kickoff_utc));
  const shown=candidates.slice(0,12);
  label.textContent=shown.length+" candidates";
  if(!shown.length){
-  el.innerHTML='<div class="muted">No upcoming verified fixtures have eligible saved forecasts. Add and verify fixtures, then record a pre-kickoff forecast to populate this watchlist.</div>';
+  el.innerHTML='<div class="muted">No upcoming verified fixtures have eligible pre-kickoff forecasts with internally consistent market probabilities. Check fixture verification and saved forecast data.</div>';
   return;
  }
- el.innerHTML=shown.map(({p,best,home,away})=>{
-  const rates=Number.isFinite(home)&&Number.isFinite(away)?" · λ "+home.toFixed(2)+" / "+away.toFixed(2):"";
+ el.innerHTML=shown.map(({p,markets})=>{
+  const home=Number(p.home_lambda),away=Number(p.away_lambda);
+  const rates=Number.isFinite(home)&&Number.isFinite(away)?" · expected goals "+home.toFixed(2)+" / "+away.toFixed(2):"";
   const source=esc(p.snapshot_source_name||"Source unavailable");
   const captured=esc(p.snapshot_captured_at_utc||p.created_at_utc||"unknown");
   const method=String(p.model_version||"").startsWith("manual-input-")?"MANUAL INPUT":"MODEL";
-  return '<div class="watchrow"><div><div class="watchmarket">'+esc(p.home_team)+' vs '+esc(p.away_team)+' <span class="watchflag">'+method+'</span></div><div class="watchmeta">'+esc(best.name)+' · '+esc(localKickoff(p.kickoff_utc))+rates+'<br>Evidence: '+source+' · captured '+captured+' · <a href="'+esc(p.snapshot_source_url||"#")+'" target="_blank" rel="noopener noreferrer">Source</a></div></div><div class="watchprob">'+(best.value*100).toFixed(1)+'%</div></div>';
- }).join("")+'<div class="calibration">Sorted by the highest probability in each fixture, not by expected value or market odds. This is a model-screening aid only. It does not account for bookmaker prices, lineups, injuries or all match-specific uncertainty. Manual-input forecasts are identified separately.</div>';
+  const marketMarkup=markets.map(group=>'<div class="watchmeta"><strong>'+esc(group.name)+'</strong> · '+group.values.map(x=>esc(x.name)+' '+(x.value*100).toFixed(1)+'%').join(' · ')+'</div>').join("");
+  const sourceLink=p.snapshot_source_url&&/^https:\/\//i.test(p.snapshot_source_url)?'<a href="'+esc(p.snapshot_source_url)+'" target="_blank" rel="noopener noreferrer">Evidence source</a>':"Evidence URL unavailable";
+  return '<div class="watchrow"><div><div class="watchmarket">'+esc(p.home_team)+' vs '+esc(p.away_team)+' <span class="watchflag">'+method+'</span></div><div class="watchmeta">'+esc(localKickoff(p.kickoff_utc))+rates+'<br>'+source+' · captured '+captured+' · '+sourceLink+'</div>'+marketMarkup+'</div><div class="watchprob">'+markets.length+'/3<br><span class="watchmeta">valid markets</span></div></div>';
+ }).join("")+'<div class="calibration">Markets are shown in separate probability groups and are not ranked against one another. Groups that fail basic probability-sum checks are withheld. Estimates are not calibrated guarantees and do not account for bookmaker prices, confirmed lineups, injuries or every match-specific factor. Manual inputs are labelled separately. Research only — no wager recommendation.</div>';
 }
 function renderAudit(a){
  const el=document.getElementById("audit");
