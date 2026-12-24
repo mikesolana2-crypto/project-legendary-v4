@@ -80,3 +80,6 @@ def test_watchlist_excludes_superseded_and_missing_probability_values():
     assert 'function validProbability(value){return typeof value==="number"&&Number.isFinite(value)&&value>=0&&value<=1;}' in html
     assert 'value:validProbability(probs[key])?probs[key]:NaN' in html
     assert 'validProbability(probability)' in html
+    assert 'const value=validProbability(p[key])?p[key]:NaN;' in html
+    assert 'const home=row.home_goals,away=row.away_goals,probability=row.probability;' in html
+    assert '!validProbability(probability)' in html
