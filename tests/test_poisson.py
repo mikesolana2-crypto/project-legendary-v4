@@ -59,3 +59,36 @@ def test_top_scorelines_rejects_invalid_limit(limit):
 
     with pytest.raises(ValueError, match="limit"):
         top_scorelines(1.2, 0.8, limit=limit)
+
+
+@pytest.mark.parametrize("rate", [0.0, 1.5, 5.0, 10.0])
+def test_adaptive_cutoff_keeps_poisson_tail_small(rate):
+    from engine.poisson import _adaptive_max_goals, poisson_pmf
+    cutoff = _adaptive_max_goals(rate)
+    tail = 1.0 - sum(poisson_pmf(i, rate) for i in range(cutoff + 1))
+    assert tail <= 1e-10
+
+
+def test_default_model_expands_cutoff_for_high_expected_goals():
+    result = match_probabilities(9.5, 8.0)
+    assert result["max_goals"] > 12
+    assert result["method"] == "independent_poisson_adaptive_tail"
+    assert result["tail_tolerance"] == 1e-12
+    assert result["home_win"] + result["draw"] + result["away_win"] == pytest.approx(1.0)
+
+
+def test_explicit_truncation_remains_available_for_reproducibility():
+    result = match_probabilities(1.45, 0.95, max_goals=12)
+    assert result["max_goals"] == 12
+    assert result["method"] == "independent_poisson_explicit_truncation"
+
+
+@pytest.mark.parametrize("rate", [True, -1, float("nan"), float("inf"), 101, "1.2"])
+def test_invalid_poisson_rates_are_rejected(rate):
+    with pytest.raises(ValueError):
+        poisson_pmf(0, rate)
+
+
+def test_boolean_goal_count_is_rejected():
+    with pytest.raises(ValueError):
+        poisson_pmf(True, 1.0)
