@@ -139,6 +139,8 @@ class ApiFootballClient:
                 continue
             if not all((fixture_id, league_id, season, home_id, away_id)):
                 continue
+            if home_id == away_id:
+                continue
             fixtures.append({
                 "id": f"apifootball-{fixture_id}",
                 "competition": competition,
