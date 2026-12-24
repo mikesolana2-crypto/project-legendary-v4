@@ -44,8 +44,8 @@ This branch is an isolated proposal. It is not merged into `main`, and no produc
 
 ## Validation status and limitations
 
-- A GitHub Actions push run for commit `711518e222c91e68f2dfa0e44309fc9c7733a44f` (run `51621908560`) ended in failure after approximately eight seconds. GitHub returned no job steps or usable logs, so it is not possible to determine whether the runner started or which check failed.
-- The latest dashboard evidence-link changes were committed after that run. The full test suite, dashboard JavaScript check, Docker build and container smoke test have **not** been verified against the current branch head. Newly added regression tests have been inspected but not run.
-- Do not infer that the current changes pass CI. The prior Actions quota exhaustion and the latest run's unavailable diagnostics remain validation blockers.
+- Multiple GitHub Actions push runs on this branch have ended in failure after approximately 7–8 seconds. The latest observed run is `51626539235` for commit `a50d45b15249151f702eefaeac42ef50d8222ba3`; its job has no reported steps, runner ID is `0`, and no usable logs are available. This does not establish that pytest itself failed.
+- The full test suite, dashboard JavaScript check, Docker build and container smoke test have **not** been verified against the current branch head. Newly added regression tests have been inspected but not run.
+- Do not infer that the current changes pass CI. The Actions runner/diagnostics problem remains a validation blocker.
 - No merge, production deploy, provider API request or paid service change was performed.
 - Before merging, run the full workflow on the current branch when Actions minutes are available. Review the CSP against the deployed dashboard and confirm HTTPS termination before using HTTP Basic authentication.
