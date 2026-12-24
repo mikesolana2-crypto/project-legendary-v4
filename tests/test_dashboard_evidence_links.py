@@ -7,3 +7,7 @@ def test_dashboard_validates_legacy_evidence_urls_before_rendering_links():
     assert 'u.protocol==="https:"&&!u.username&&!u.password' in dashboard
     assert 'safeEvidenceUrl(f.verification_source_url)' in dashboard
     assert 'safeEvidenceUrl(f.outcome_source_url)' in dashboard
+    assert 'safeEvidenceUrl(prediction.snapshot_source_url)' in dashboard
+    assert 'safeEvidenceUrl(p.snapshot_source_url)' in dashboard
+    assert 'esc(prediction.snapshot_source_url)' not in dashboard
+    assert 'esc(p.snapshot_source_url)' not in dashboard
