@@ -91,10 +91,10 @@ class ApiFootballClient:
         if isinstance(value, bool):
             return None
         if isinstance(value, int):
-            return value if value > 0 else None
+            return value if 0 < value <= 9223372036854775807 else None
         if isinstance(value, str) and value.isdigit():
             parsed = int(value)
-            return parsed if parsed > 0 else None
+            return parsed if 0 < parsed <= 9223372036854775807 else None
         return None
 
     def fixtures_for_date(self, date: str) -> list[dict]:
@@ -129,17 +129,19 @@ class ApiFootballClient:
                 continue
             if kickoff_at.tzinfo is None or kickoff_at.utcoffset() is None:
                 continue
+            if kickoff_at.astimezone(timezone.utc).date().isoformat() != date:
+                continue
             home_name = home.get("name")
             away_name = away.get("name")
             competition = league.get("name")
-            if not all(isinstance(value, str) and value.strip()
+            if not all(isinstance(value, str) and value.strip() and len(value.strip()) <= 200
                        for value in (home_name, away_name, competition)):
                 continue
             if home_name.strip().casefold() == away_name.strip().casefold():
                 continue
             if not all((fixture_id, league_id, season, home_id, away_id)):
                 continue
-            if home_id == away_id:
+            if home_id == away_id or not 1900 <= season <= 2200:
                 continue
             fixtures.append({
                 "id": f"apifootball-{fixture_id}",
