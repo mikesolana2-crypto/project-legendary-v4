@@ -22,7 +22,7 @@ A research-only football fixture analysis and prediction system. V4 is designed 
 - Forecast creation with pre-kickoff timestamp enforcement.
 - Sourced final-score recording, API-Football result synchronization and Brier/log-loss audit.
 - Daily orchestration command for fixture sync, verified-fixture forecasts and completed results.
-- FastAPI read-only mobile dashboard and HTTP Basic authentication support, including expected-goal rates, source evidence, readable probability percentages, top model scorelines and recent-form context for saved forecasts.
+- authenticated mobile research dashboard and HTTP Basic authentication support, including expected-goal rates, source evidence, readable probability percentages, top model scorelines and recent-form context for saved forecasts.
 - Upcoming-fixture market research watchlist showing 1X2, goals-total and BTTS probability groups separately; it checks probability sums, withholds inconsistent groups, distinguishes manual inputs from model forecasts, and excludes bookmaker odds, expected-value claims and wager execution.
 - GitHub Actions test workflow and Dockerfile.
 
@@ -83,7 +83,9 @@ The baseline includes an automated goal-rate estimate from API-Football team sta
 
 Each new forecast snapshot also records local recent form for both teams. It uses only outcomes already stored in SQLite, restricted to the same provider league and season, with both match kickoff and result-recording timestamps strictly before forecast capture. This adds no provider API requests. Form is currently **descriptive context only**; it does not change expected-goal rates or probabilities. Empty form means no qualifying local results have been recorded, not that a team has no recent matches. See [the local-form rules](docs/local-form.md).
 
-**Offline/manual mode:** the dashboard can also create an upcoming fixture from an official schedule URL and save the verification evidence without calling a provider. For a verified manual fixture, the dashboard can create a forecast from explicitly user-entered home/away expected-goal rates (0–10), with a cited statistics URL and method notes. These values are marked `manual_user_supplied_expected_goals`; they are not fetched, estimated or endorsed by the application. This path makes no API requests and should not be confused with the API-Football goal-average estimator.\n\nAfter independently verifying a provider fixture, run:
+**Offline/manual mode:** the dashboard can also create an upcoming fixture from an official schedule URL and save the verification evidence without calling a provider. For a verified manual fixture, the dashboard can create a forecast from explicitly user-entered home/away expected-goal rates (0–10), with a cited statistics URL and method notes. These values are marked `manual_user_supplied_expected_goals`; they are not fetched, estimated or endorsed by the application. This path makes no API requests and should not be confused with the API-Football goal-average estimator.
+
+After independently verifying a provider fixture, run:
 
 ```bash
 python -m providers.build_forecast apifootball-123 --database legendary.sqlite3
@@ -134,7 +136,9 @@ The audit report is available at `GET /api/audit`. It reports Brier score and lo
 - `GET /` — mobile-friendly dashboard
 - `GET /api/health` — health status
 - `GET /api/dashboard` — verified fixtures, forecasts and unverified review queue
-- `POST /api/fixtures/manual` — create and verify an upcoming fixture from an official schedule source without a provider API call\n- `POST /api/fixtures/{fixture_id}/forecast/manual` — save a research forecast from manually supplied expected-goal rates and cited method/source\n- `POST /api/fixtures/{fixture_id}/verify` — submit the official source name and HTTPS URL after manually confirming a fixture
+- `POST /api/fixtures/manual` — create and verify an upcoming fixture from an official schedule source without a provider API call
+- `POST /api/fixtures/{fixture_id}/forecast/manual` — save a research forecast from manually supplied expected-goal rates and cited method/source
+- `POST /api/fixtures/{fixture_id}/verify` — submit the official source name and HTTPS URL after manually confirming a fixture
 - `POST /api/fixtures/{fixture_id}/outcome` — record a completed score with an official HTTPS result source after full-time
 - `GET /api/audit` — forecast performance report
 - `GET /api/export/forecasts.csv` — authenticated CSV export of forecasts, probabilities, source provenance and recorded outcomes
