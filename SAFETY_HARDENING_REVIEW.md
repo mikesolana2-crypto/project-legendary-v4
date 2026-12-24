@@ -7,7 +7,7 @@ This branch is an isolated proposal. It is not merged into `main`, and no produc
 ## Changes
 
 - Move SQLite initialization from module import to FastAPI application startup.
-- Add baseline browser security headers, a restrictive same-origin content policy, and no-store response caching for the dashboard and API.
+- Add baseline browser security headers, a restrictive same-origin content policy (including blocking embedded objects and nested frames), and no-store response caching for the dashboard and API.
 - Replace the fixed 12-goal default score cutoff with an adaptive Poisson cutoff. A Chernoff bound limits the omitted upper tail to at most 5e-13 per team, with a union bound of at most 1e-12 for the two-team score matrix. Explicit fixed cutoffs remain available for reproducibility.
 - Version newly generated default/manual forecasts as adaptive-tail model 0.2.0; prior saved forecasts retain their original model version.
 - Add database triggers preventing fixture identity/provenance edits or verification downgrades after a forecast or outcome exists.
@@ -22,7 +22,8 @@ This branch is an isolated proposal. It is not merged into `main`, and no produc
 - Provider payload shape and fixture validation.
 - Fixture identity/provenance immutability and verification downgrade protection.
 - Import-time database side-effect prevention.
-- Security response headers on normal and error responses.
+- Security response headers and CSP embed restrictions.
+- Render blueprint safety assertion syntax.
 - HTTPS source validation.
 - Strict scoring-metric inputs.
 - Manual-only Render deployment and scheduler defaults.
