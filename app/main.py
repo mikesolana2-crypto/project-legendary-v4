@@ -131,8 +131,14 @@ def require_dashboard_auth(credentials: HTTPBasicCredentials | None = Depends(se
             detail="Dashboard credentials are required",
             headers={"WWW-Authenticate": "Basic"},
         )
-    valid_user = secrets.compare_digest(credentials.username, expected_user)
-    valid_password = secrets.compare_digest(credentials.password, expected_password)
+    # compare_digest accepts bytes for arbitrary UTF-8 credentials; its str
+    # variant rejects non-ASCII passwords and can turn valid logins into 500s.
+    valid_user = secrets.compare_digest(
+        credentials.username.encode("utf-8"), expected_user.encode("utf-8")
+    )
+    valid_password = secrets.compare_digest(
+        credentials.password.encode("utf-8"), expected_password.encode("utf-8")
+    )
     if not (valid_user and valid_password):
         raise HTTPException(
             status_code=401,
