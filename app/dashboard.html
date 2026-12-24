@@ -280,7 +280,9 @@ function renderWatchlist(predictions){
  const now=Date.now(),latest=new Map();
  for(const p of predictions||[]){
   const kickoff=new Date(p.kickoff_utc).getTime(),created=new Date(p.created_at_utc).getTime();
-  if(!Number.isFinite(kickoff)||kickoff<=now||!Number.isFinite(created)||created>=kickoff)continue;
+  const captured=new Date(p.snapshot_captured_at_utc||p.created_at_utc).getTime();
+  if(!Number.isFinite(kickoff)||kickoff<=now||!Number.isFinite(created)||created>now||created>=kickoff
+   ||!Number.isFinite(captured)||captured>now||captured>=kickoff)continue;
   const previous=latest.get(p.fixture_id);
   if(!previous||new Date(previous.created_at_utc).getTime()<created)latest.set(p.fixture_id,p);
  }
