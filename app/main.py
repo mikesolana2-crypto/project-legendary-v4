@@ -100,7 +100,8 @@ async def security_headers(request, call_next):
         "Content-Security-Policy",
         "default-src 'self'; script-src 'self' 'unsafe-inline'; "
         "style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
-        "connect-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
+        "connect-src 'self'; object-src 'none'; frame-src 'none'; "
+        "base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
     )
     if request.url.path == "/" or request.url.path.startswith("/api/"):
         response.headers.setdefault("Cache-Control", "no-store")
