@@ -101,6 +101,7 @@ button{cursor:pointer;border:1px solid #7655ad;background:linear-gradient(135deg
 let dashboardData={fixtures:[],verification_queue:[],predictions:[]};
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function safeEvidenceUrl(value){try{const u=new URL(String(value??""));return u.protocol==="https:"&&!u.username&&!u.password?esc(u.href):"";}catch{return "";}}
+function validProbability(value){return typeof value==="number"&&Number.isFinite(value)&&value>=0&&value<=1;}
 function localKickoff(value){const d=new Date(value);if(Number.isNaN(d.getTime()))return esc(value);return new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Tbilisi",weekday:"short",day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit",hour12:false}).format(d)+" · GE";}
 function fixtureCard(f,needsVerification){
  const id=encodeURIComponent(f.id).replace(/\x27/g,"%27");
@@ -299,7 +300,7 @@ function renderWatchlist(predictions){
   const probs=p.probabilities||{},markets=[];
   for(const group of groups){
    const values=group.items.map(([name,key])=>({
-    name,value:probs[key]===null||probs[key]===undefined?NaN:Number(probs[key])
+    name,value:validProbability(probs[key])?probs[key]:NaN
    }));
    if(values.every(x=>Number.isFinite(x.value)&&x.value>=0&&x.value<=1)){
     const total=values.reduce((sum,x)=>sum+x.value,0);
