@@ -379,11 +379,6 @@ def export_forecasts_csv():
                ORDER BY p.created_at_utc DESC"""
         ).fetchall()
 
-    def safe_cell(value):
-        if isinstance(value, str) and value.lstrip(" \t\r\n").startswith(("=", "+", "-", "@")):
-            return "'" + value
-        return value
-
     output = io.StringIO(newline="")
     writer = csv.writer(output)
     writer.writerow([
