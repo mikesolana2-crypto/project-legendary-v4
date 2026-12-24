@@ -18,7 +18,7 @@ def _validate_rate(rate: float, name: str = "rate") -> float:
     return value
 
 
-def _adaptive_max_goals(rate: float, tail_tolerance: float = 1e-12) -> int:
+def _adaptive_max_goals(rate: float, tail_tolerance: float = 5e-13) -> int:
     """Choose a cutoff whose Poisson upper tail has a Chernoff bound <= tolerance."""
     rate = _validate_rate(rate)
     if rate == 0:
@@ -98,6 +98,7 @@ def match_probabilities(home_lambda: float, away_lambda: float, max_goals: int |
         "btts_no": 1.0 - btts_yes,
         "max_goals": effective_max,
         "tail_tolerance": 1e-12 if max_goals is None else None,
+        "per_team_tail_tolerance": 5e-13 if max_goals is None else None,
         "method": "independent_poisson_adaptive_tail" if max_goals is None else "independent_poisson_explicit_truncation",
     }
 
