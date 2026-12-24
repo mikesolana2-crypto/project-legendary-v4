@@ -58,6 +58,31 @@ CREATE TABLE IF NOT EXISTS provider_fixture_metadata (
     away_team_id INTEGER NOT NULL
 );
 
+-- Provider identifiers are provenance, not editable fixture labels. Keep the
+-- mapping immutable so later forecasts cannot silently switch competitions
+-- or teams after an import has been reviewed.
+CREATE TRIGGER IF NOT EXISTS provider_fixture_metadata_valid_insert
+BEFORE INSERT ON provider_fixture_metadata
+WHEN NEW.league_id <= 0
+  OR NEW.season < 1900 OR NEW.season > 2200
+  OR NEW.home_team_id <= 0 OR NEW.away_team_id <= 0
+  OR NEW.home_team_id = NEW.away_team_id
+BEGIN
+    SELECT RAISE(ABORT, 'invalid provider fixture metadata');
+END;
+
+CREATE TRIGGER IF NOT EXISTS provider_fixture_metadata_no_update
+BEFORE UPDATE ON provider_fixture_metadata
+BEGIN
+    SELECT RAISE(ABORT, 'provider fixture metadata is immutable');
+END;
+
+CREATE TRIGGER IF NOT EXISTS provider_fixture_metadata_no_delete
+BEFORE DELETE ON provider_fixture_metadata
+BEGIN
+    SELECT RAISE(ABORT, 'provider fixture metadata is immutable');
+END;
+
 CREATE TABLE IF NOT EXISTS data_snapshots (
     id TEXT PRIMARY KEY,
     fixture_id TEXT NOT NULL REFERENCES fixtures(id),
