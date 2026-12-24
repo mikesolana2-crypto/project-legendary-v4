@@ -103,7 +103,7 @@ function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&l
 function safeEvidenceUrl(value){try{const u=new URL(String(value??""));return u.protocol==="https:"&&!u.username&&!u.password?esc(u.href):"";}catch{return "";}}
 function localKickoff(value){const d=new Date(value);if(Number.isNaN(d.getTime()))return esc(value);return new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Tbilisi",weekday:"short",day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit",hour12:false}).format(d)+" · GE";}
 function fixtureCard(f,needsVerification){
- const id=encodeURIComponent(f.id);
+ const id=encodeURIComponent(f.id).replace(/\x27/g,"%27");
  const form=needsVerification?'<div class="verifyform"><label>Official source name<input id="source-'+esc(f.id)+'" maxlength="200" placeholder="Official league or club"></label><label>Official fixture URL<input id="url-'+esc(f.id)+'" type="url" maxlength="2048" placeholder="https://…"></label><label>Review notes (optional)<input id="notes-'+esc(f.id)+'" maxlength="1000" placeholder="What did you confirm?"></label><button onclick="verifyFixture(\''+id+'\')">Save verification evidence</button></div>':'';
  const evidence=f.verification_source_name
   ?'<br>Verified against: '+esc(f.verification_source_name)+' · '+esc(f.verification_verified_at_utc)+'<br>'+(safeEvidenceUrl(f.verification_source_url)?'<a href="'+safeEvidenceUrl(f.verification_source_url)+'" target="_blank" rel="noopener noreferrer">Open verification evidence</a>':'Evidence URL unavailable')
