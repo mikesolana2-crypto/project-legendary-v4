@@ -99,11 +99,26 @@ class ApiFootballClient:
             return parsed if 0 < parsed <= 9223372036854775807 else None
         return None
 
-    def fixtures_for_date(self, date: str) -> list[dict]:
+    @staticmethod
+    def _require_positive_id(value, field_name: str) -> int:
+        if type(value) is not int or not 0 < value <= 9223372036854775807:
+            raise ProviderError(f"{field_name} must be a positive integer.")
+        return value
+
+    @staticmethod
+    def _require_iso_date(value: str) -> str:
+        if not isinstance(value, str):
+            raise ProviderError("Date must use YYYY-MM-DD.")
         try:
-            datetime.strptime(date, "%Y-%m-%d")
-        except (TypeError, ValueError) as exc:
-            raise ProviderError("Fixture date must use YYYY-MM-DD.") from exc
+            parsed = datetime.strptime(value, "%Y-%m-%d")
+        except ValueError as exc:
+            raise ProviderError("Date must use YYYY-MM-DD.") from exc
+        if parsed.date().isoformat() != value:
+            raise ProviderError("Date must use YYYY-MM-DD.")
+        return value
+
+    def fixtures_for_date(self, date: str) -> list[dict]:
+        date = self._require_iso_date(date)
         body = self.get("fixtures", {"date": date, "timezone": "UTC"})
         source_url = f"{BASE_URL}/fixtures?date={date}&timezone=UTC"
         fixtures = []
@@ -165,10 +180,16 @@ class ApiFootballClient:
 
     def team_statistics(self, league_id: int, season: int, team_id: int, date: str) -> dict:
         """Return team statistics limited to the requested YYYY-MM-DD cutoff."""
+        league_id = self._require_positive_id(league_id, "league_id")
+        team_id = self._require_positive_id(team_id, "team_id")
+        if type(season) is not int or not 1900 <= season <= 2200:
+            raise ProviderError("season must be an integer between 1900 and 2200.")
+        date = self._require_iso_date(date)
         return self.get("teams/statistics", {
             "league": league_id, "season": season, "team": team_id, "date": date
         })
 
     def fixture_by_id(self, fixture_id: int) -> dict:
         """Fetch one fixture and its current status/score by provider ID."""
+        fixture_id = self._require_positive_id(fixture_id, "fixture_id")
         return self.get("fixtures", {"id": fixture_id})
