@@ -63,7 +63,7 @@ def dashboard_data(database_path: str = "legendary.sqlite3") -> dict:
         """)]
         predictions = [dict(row) for row in db.execute("""
             SELECT p.id, p.fixture_id, p.created_at_utc, p.model_version,
-                   p.probabilities_json, p.home_lambda, p.away_lambda,
+                   p.status, p.probabilities_json, p.home_lambda, p.away_lambda,
                    f.home_team, f.away_team, f.kickoff_utc,
                    ds.source_name AS snapshot_source_name,
                    ds.source_url AS snapshot_source_url,
