@@ -10,6 +10,7 @@ This branch is an isolated proposal. It is not merged into `main`, and no produc
 - Add baseline browser security headers, a restrictive same-origin content policy (including blocking embedded objects and nested frames), and no-store response caching for the dashboard and API.
 - Convert unhandled request exceptions into a generic 500 response inside the security middleware so those responses receive the same headers and do not expose exception text to clients.
 - Validate every stored evidence URL again in the browser before rendering verification, outcome, recorded-forecast, or watchlist links; only HTTPS URLs without embedded credentials become clickable, including legacy database rows.
+- Percent-encode apostrophes in fixture identifiers before embedding them in inline dashboard handlers, preventing malformed or executable JavaScript when legacy IDs contain quote characters.
 - Replace the fixed 12-goal default score cutoff with an adaptive Poisson cutoff. A Chernoff bound limits the omitted upper tail to at most 5e-13 per team, with a union bound of at most 1e-12 for the two-team score matrix. Explicit fixed cutoffs remain available for reproducibility.
 - Version newly generated default/manual forecasts as adaptive-tail model 0.2.0; prior saved forecasts retain their original model version.
 - Add database triggers preventing fixture identity/provenance edits or verification downgrades after a forecast or outcome exists.
@@ -26,6 +27,7 @@ This branch is an isolated proposal. It is not merged into `main`, and no produc
 - Import-time database side-effect prevention.
 - Security response headers and CSP embed restrictions, including a simulated unhandled exception.
 - Dashboard evidence-link URL validation for verification, outcome, recorded forecast and watchlist records.
+- Safe fixture identifier encoding for inline JavaScript handlers.
 - Render blueprint safety assertion syntax.
 - HTTPS source validation.
 - Strict scoring-metric inputs.
