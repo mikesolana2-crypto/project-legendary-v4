@@ -104,3 +104,37 @@ def test_fixture_parser_rejects_unreasonable_seasons_and_oversized_names():
     payload = {"response": [invalid_season, oversized_name]}
     result = _client_with_payload(payload).fixtures_for_date("2026-12-25")
     assert result == []
+
+
+
+@pytest.mark.parametrize("key", ["", "   ", None, 123])
+def test_api_client_rejects_missing_or_invalid_api_keys(key, monkeypatch):
+    monkeypatch.delenv("API_FOOTBALL_KEY", raising=False)
+    with pytest.raises(ProviderError, match="API_FOOTBALL_KEY"):
+        ApiFootballClient(api_key=key)
+
+
+def test_api_client_strips_configured_api_key(monkeypatch):
+    monkeypatch.delenv("API_FOOTBALL_KEY", raising=False)
+    client = ApiFootballClient(api_key="  test-key  ")
+    assert client.api_key == "test-key"
+
+
+def test_network_error_details_are_not_exposed(monkeypatch, tmp_path):
+    from urllib.error import URLError
+
+    class Budget:
+        def reserve(self):
+            return 1
+
+    client = ApiFootballClient.__new__(ApiFootballClient)
+    client._budget = Budget()
+    client.api_key = "test-only"
+    monkeypatch.setattr(
+        api, "urlopen",
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(URLError("private proxy configuration")),
+    )
+    with pytest.raises(ProviderError) as error:
+        client.get("fixtures", {"date": "2026-12-25"})
+    assert str(error.value) == "API-Football request failed."
+    assert "private proxy configuration" not in str(error.value)
