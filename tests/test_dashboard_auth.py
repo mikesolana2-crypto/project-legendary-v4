@@ -38,3 +38,15 @@ def test_configured_credentials_are_required_and_compared(monkeypatch):
     with pytest.raises(HTTPException) as invalid:
         require_dashboard_auth(wrong)
     assert invalid.value.status_code == 401
+
+
+
+def test_configured_unicode_credentials_are_supported(monkeypatch):
+    monkeypatch.setenv("DASHBOARD_USERNAME", "კვლევის-მომხმარებელი")
+    monkeypatch.setenv("DASHBOARD_PASSWORD", "უსაფრთხო-პაროლი-🔐")
+    monkeypatch.setenv("APP_ENV", "production")
+    credentials = HTTPBasicCredentials(
+        username="კვლევის-მომხმარებელი",
+        password="უსაფრთხო-პაროლი-🔐",
+    )
+    assert require_dashboard_auth(credentials) is True
