@@ -27,6 +27,13 @@ CREATE TABLE IF NOT EXISTS fixture_verifications (
 CREATE INDEX IF NOT EXISTS fixture_verifications_fixture_time
 ON fixture_verifications(fixture_id, verified_at_utc);
 
+CREATE TRIGGER IF NOT EXISTS fixture_verifications_no_replace
+BEFORE INSERT ON fixture_verifications
+WHEN EXISTS (SELECT 1 FROM fixture_verifications WHERE verification_id = NEW.verification_id)
+BEGIN
+    SELECT RAISE(ABORT, 'fixture verification evidence is immutable');
+END;
+
 CREATE TRIGGER IF NOT EXISTS fixture_verifications_no_update
 BEFORE UPDATE ON fixture_verifications
 BEGIN
@@ -69,6 +76,13 @@ WHEN NEW.league_id <= 0
   OR NEW.home_team_id = NEW.away_team_id
 BEGIN
     SELECT RAISE(ABORT, 'invalid provider fixture metadata');
+END;
+
+CREATE TRIGGER IF NOT EXISTS provider_fixture_metadata_no_replace
+BEFORE INSERT ON provider_fixture_metadata
+WHEN EXISTS (SELECT 1 FROM provider_fixture_metadata WHERE fixture_id = NEW.fixture_id)
+BEGIN
+    SELECT RAISE(ABORT, 'provider fixture metadata is immutable');
 END;
 
 CREATE TRIGGER IF NOT EXISTS provider_fixture_metadata_no_update
@@ -114,6 +128,13 @@ CREATE TABLE IF NOT EXISTS outcomes (
     source_url TEXT NOT NULL
 );
 
+CREATE TRIGGER IF NOT EXISTS predictions_no_replace
+BEFORE INSERT ON predictions
+WHEN EXISTS (SELECT 1 FROM predictions WHERE id = NEW.id)
+BEGIN
+    SELECT RAISE(ABORT, 'prediction records are immutable');
+END;
+
 CREATE TRIGGER IF NOT EXISTS predictions_no_update
 BEFORE UPDATE ON predictions
 BEGIN
@@ -124,6 +145,13 @@ CREATE TRIGGER IF NOT EXISTS predictions_no_delete
 BEFORE DELETE ON predictions
 BEGIN
     SELECT RAISE(ABORT, 'prediction records are immutable');
+END;
+
+CREATE TRIGGER IF NOT EXISTS snapshots_no_replace
+BEFORE INSERT ON data_snapshots
+WHEN EXISTS (SELECT 1 FROM data_snapshots WHERE id = NEW.id)
+BEGIN
+    SELECT RAISE(ABORT, 'source snapshots are immutable');
 END;
 
 CREATE TRIGGER IF NOT EXISTS snapshots_no_update
@@ -139,6 +167,13 @@ BEGIN
 END;
 
 -- Recorded final scores are also immutable audit evidence.
+CREATE TRIGGER IF NOT EXISTS outcomes_no_replace
+BEFORE INSERT ON outcomes
+WHEN EXISTS (SELECT 1 FROM outcomes WHERE fixture_id = NEW.fixture_id)
+BEGIN
+    SELECT RAISE(ABORT, 'outcome records are immutable');
+END;
+
 CREATE TRIGGER IF NOT EXISTS outcomes_no_update
 BEFORE UPDATE ON outcomes
 BEGIN
