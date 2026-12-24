@@ -19,6 +19,7 @@ from pydantic import BaseModel, Field, StrictFloat, StrictInt
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 
 from providers.verify_fixture import verify as verify_fixture_record
+from providers.source_validation import valid_https_source
 from audit.record_outcome import record as record_outcome_record
 from engine.forecast import create_forecast
 from providers.request_budget import DailyRequestBudget, RequestBudgetError
@@ -196,8 +197,8 @@ def create_manual_fixture_endpoint(request: ManualFixtureRequest):
     if kickoff <= now:
         raise HTTPException(status_code=400, detail="Manual fixtures must be scheduled in the future.")
     source_url = request.source_url
-    if not source_url.startswith("https://") or not request.source_name.strip():
-        raise HTTPException(status_code=400, detail="An official source name and HTTPS URL are required.")
+    if not valid_https_source(request.source_name, source_url):
+        raise HTTPException(status_code=400, detail="An official source name and valid HTTPS URL are required.")
 
     fixture_id = "manual-" + uuid.uuid4().hex
     kickoff_text = kickoff.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
