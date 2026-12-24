@@ -7,7 +7,7 @@ services:
     plan: 0.5c-512mb
     region: frankfurt
     branch: main
-    autoDeployTrigger: off
+    autoDeployTrigger: "off"
     healthCheckPath: /api/health
     numInstances: 1
     disk:
