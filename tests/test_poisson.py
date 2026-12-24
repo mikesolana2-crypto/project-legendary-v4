@@ -74,6 +74,7 @@ def test_default_model_expands_cutoff_for_high_expected_goals():
     assert result["max_goals"] > 12
     assert result["method"] == "independent_poisson_adaptive_tail"
     assert result["tail_tolerance"] == 1e-12
+    assert result["per_team_tail_tolerance"] == 5e-13
     assert result["home_win"] + result["draw"] + result["away_win"] == pytest.approx(1.0)
 
 
