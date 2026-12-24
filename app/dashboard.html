@@ -281,6 +281,7 @@ function renderWatchlist(predictions){
  const el=document.getElementById("watchlist"),label=document.getElementById("watchlistLabel");
  const now=Date.now(),latest=new Map();
  for(const p of predictions||[]){
+  if(p.status!=="active")continue;
   const kickoff=new Date(p.kickoff_utc).getTime(),created=new Date(p.created_at_utc).getTime();
   const captured=new Date(p.snapshot_captured_at_utc||p.created_at_utc).getTime();
   if(!Number.isFinite(kickoff)||kickoff<=now||!Number.isFinite(created)||created>now||created>=kickoff
@@ -297,7 +298,9 @@ function renderWatchlist(predictions){
  for(const p of latest.values()){
   const probs=p.probabilities||{},markets=[];
   for(const group of groups){
-   const values=group.items.map(([name,key])=>({name,value:Number(probs[key])}));
+   const values=group.items.map(([name,key])=>({
+    name,value:probs[key]===null||probs[key]===undefined?NaN:Number(probs[key])
+   }));
    if(values.every(x=>Number.isFinite(x.value)&&x.value>=0&&x.value<=1)){
     const total=values.reduce((sum,x)=>sum+x.value,0);
     if(Math.abs(total-group.expected)<=0.02)markets.push({name:group.name,values});
