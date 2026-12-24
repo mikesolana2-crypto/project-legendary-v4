@@ -11,7 +11,7 @@ A research-only football fixture analysis and prediction system. V4 is designed 
 
 ## Current components
 
-- Independent Poisson score model: 1X2, Over/Under 2.5, BTTS.
+- Independent Poisson score model: 1X2, Over/Under 2.5, BTTS, using an adaptive score cutoff with a documented upper-tail error bound; explicit legacy cutoffs remain available for reproducibility.
 - SQLite fixture, source-snapshot, prediction and outcome storage.
 - Append-only prediction and source-snapshot records.
 - API-Football v3 fixture adapter with a persistent UTC-day request counter and bounded request usage.
