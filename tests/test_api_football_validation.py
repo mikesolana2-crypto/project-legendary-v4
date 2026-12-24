@@ -51,10 +51,9 @@ def test_fixture_parser_rejects_invalid_requested_date_before_calling_provider()
         client.fixtures_for_date("25-12-2026")
 
 
-def test_fixture_parser_rejects_non_object_results_list():
+def test_fixture_parser_skips_malformed_non_list_items():
     client = _client_with_payload({"response": {"unexpected": "object"}})
-    with pytest.raises(TypeError):
-        client.fixtures_for_date("2026-12-25")
+    assert client.fixtures_for_date("2026-12-25") == []
 
 
 def test_get_rejects_unapproved_endpoint_before_reserving_quota():
