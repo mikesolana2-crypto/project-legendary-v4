@@ -34,6 +34,13 @@ security = HTTPBasic(auto_error=False)
 logger = logging.getLogger("legendary.scheduler")
 
 
+def _safe_csv_cell(value):
+    """Prefix spreadsheet formula-like text, including Unicode-whitespace prefixes."""
+    if isinstance(value, str) and value.lstrip().startswith(("=", "+", "-", "@")):
+        return "'" + value
+    return value
+
+
 def _run_daily_research() -> None:
     """Scheduler callback; failures are logged without exposing secrets."""
     try:
@@ -414,7 +421,7 @@ def export_forecasts_csv():
         ]
         evidence = [row[11], row[12], row[13], input_method]
         outcome = list(row[15:20])
-        writer.writerow([safe_cell(value) for value in base + probability_values + evidence + outcome])
+        writer.writerow([_safe_csv_cell(value) for value in base + probability_values + evidence + outcome])
 
     return Response(
         content=output.getvalue(),
