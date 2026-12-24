@@ -33,9 +33,10 @@ class ApiFootballClient:
         clock=None,
         sleeper=None,
     ):
-        self.api_key = api_key or os.getenv("API_FOOTBALL_KEY")
-        if not self.api_key:
-            raise ProviderError("Set API_FOOTBALL_KEY in the environment; never commit it.")
+        configured_key = api_key if api_key is not None else os.getenv("API_FOOTBALL_KEY")
+        if not isinstance(configured_key, str) or not configured_key.strip():
+            raise ProviderError("Set a non-empty API_FOOTBALL_KEY in the environment; never commit it.")
+        self.api_key = configured_key.strip()
         try:
             configured_limit = (
                 daily_request_limit
@@ -75,7 +76,8 @@ class ApiFootballClient:
         except HTTPError as exc:
             raise ProviderError(f"API-Football HTTP {exc.code}") from exc
         except (URLError, TimeoutError, UnicodeDecodeError, json.JSONDecodeError) as exc:
-            raise ProviderError(f"API-Football request failed: {exc}") from exc
+            # Avoid exposing proxy, network or parser details through API errors.
+            raise ProviderError("API-Football request failed.") from exc
         if not isinstance(body, dict):
             raise ProviderError("API-Football returned an invalid response shape.")
         errors = body.get("errors")
