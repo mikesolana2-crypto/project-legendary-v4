@@ -14,7 +14,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException
-from fastapi.responses import HTMLResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, Response
 from pydantic import BaseModel, Field, StrictFloat, StrictInt
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 
@@ -91,7 +91,16 @@ app = FastAPI(
 @app.middleware("http")
 async def security_headers(request, call_next):
     """Apply baseline browser protections to success and error responses."""
-    response = await call_next(request)
+    try:
+        response = await call_next(request)
+    except Exception:
+        # Starlette's outer server-error handler would otherwise generate the
+        # 500 response after this middleware has unwound, without these headers.
+        logger.exception("Unhandled request error")
+        response = JSONResponse(
+            status_code=500,
+            content={"detail": "Internal server error"},
+        )
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
