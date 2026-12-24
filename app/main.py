@@ -31,7 +31,6 @@ DB_PATH = os.getenv("LEGENDARY_DB", "legendary.sqlite3")
 OPENFOOT_STAGING_PATH = os.getenv("OPENFOOT_STAGING_DB", "openfoot-staging-full.sqlite3")
 security = HTTPBasic(auto_error=False)
 logger = logging.getLogger("legendary.scheduler")
-initialize(DB_PATH)
 
 
 def _run_daily_research() -> None:
@@ -50,6 +49,8 @@ def _run_daily_research() -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # Initialize persistent storage at startup, never as an import side effect.
+    initialize(DB_PATH)
     scheduler = None
     enabled = os.getenv("ENABLE_DAILY_RESEARCH", "false").lower() == "true"
     if enabled and os.getenv("API_FOOTBALL_KEY"):
@@ -84,6 +85,25 @@ app = FastAPI(
     description="Research-only football forecast tracking.",
     lifespan=lifespan,
 )
+
+
+@app.middleware("http")
+async def security_headers(request, call_next):
+    """Apply baseline browser protections to success and error responses."""
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    response.headers.setdefault(
+        "Content-Security-Policy",
+        "default-src 'self'; script-src 'self' 'unsafe-inline'; "
+        "style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
+        "connect-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
+    )
+    if request.url.path == "/" or request.url.path.startswith("/api/"):
+        response.headers.setdefault("Cache-Control", "no-store")
+    return response
 
 
 def require_dashboard_auth(credentials: HTTPBasicCredentials | None = Depends(security)):
