@@ -63,3 +63,19 @@ def test_dashboard_handles_legacy_and_malformed_snapshot_payloads(tmp_path):
     result = dashboard_data(path)
     assert result["predictions"][0]["recent_form"] is None
     assert result["predictions"][0]["recent_form_usage"] is None
+
+
+
+def test_dashboard_exposes_forecast_status_for_candidate_filtering(tmp_path):
+    path = _database(tmp_path, "{}")
+    with sqlite3.connect(path) as db:
+        db.execute("UPDATE predictions SET status='superseded' WHERE id='pred'")
+    prediction = dashboard_data(path)["predictions"][0]
+    assert prediction["status"] == "superseded"
+
+
+def test_watchlist_excludes_superseded_and_missing_probability_values():
+    html = ( __import__("pathlib").Path(__file__).resolve().parents[1]
+             / "app" / "dashboard.html").read_text(encoding="utf-8")
+    assert 'if(p.status!=="active")continue;' in html
+    assert 'probs[key]===null||probs[key]===undefined?NaN:Number(probs[key])' in html
