@@ -138,3 +138,35 @@ def test_network_error_details_are_not_exposed(monkeypatch, tmp_path):
         client.get("fixtures", {"date": "2026-12-25"})
     assert str(error.value) == "API-Football request failed."
     assert "private proxy configuration" not in str(error.value)
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        (0, 2026, 33, "2026-12-15"),
+        (39, 1800, 33, "2026-12-15"),
+        (39, 2026, True, "2026-12-15"),
+        (39, 2026, 33, "2026-1-5"),
+        (39, 2026, 33, "not-a-date"),
+    ],
+)
+def test_team_statistics_rejects_invalid_parameters_before_provider_call(args):
+    client = ApiFootballClient.__new__(ApiFootballClient)
+    client.get = lambda *_args, **_kwargs: pytest.fail("invalid parameters must not call provider")
+    with pytest.raises(ProviderError):
+        client.team_statistics(*args)
+
+
+@pytest.mark.parametrize("fixture_id", [0, -1, True, "123", 2**63])
+def test_fixture_by_id_rejects_invalid_identifier_before_provider_call(fixture_id):
+    client = ApiFootballClient.__new__(ApiFootballClient)
+    client.get = lambda *_args, **_kwargs: pytest.fail("invalid identifier must not call provider")
+    with pytest.raises(ProviderError, match="fixture_id"):
+        client.fixture_by_id(fixture_id)
+
+
+def test_fixture_date_requires_canonical_iso_format_before_provider_call():
+    client = ApiFootballClient.__new__(ApiFootballClient)
+    client.get = lambda *_args, **_kwargs: pytest.fail("invalid date must not call provider")
+    with pytest.raises(ProviderError, match="YYYY-MM-DD"):
+        client.fixtures_for_date("2026-1-5")
