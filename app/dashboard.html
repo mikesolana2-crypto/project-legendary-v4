@@ -100,12 +100,13 @@ button{cursor:pointer;border:1px solid #7655ad;background:linear-gradient(135deg
 <script>
 let dashboardData={fixtures:[],verification_queue:[],predictions:[]};
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function safeEvidenceUrl(value){try{const u=new URL(String(value??""));return u.protocol==="https:"&&!u.username&&!u.password?esc(u.href):"";}catch{return "";}}
 function localKickoff(value){const d=new Date(value);if(Number.isNaN(d.getTime()))return esc(value);return new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Tbilisi",weekday:"short",day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit",hour12:false}).format(d)+" · GE";}
 function fixtureCard(f,needsVerification){
  const id=encodeURIComponent(f.id);
  const form=needsVerification?'<div class="verifyform"><label>Official source name<input id="source-'+esc(f.id)+'" maxlength="200" placeholder="Official league or club"></label><label>Official fixture URL<input id="url-'+esc(f.id)+'" type="url" maxlength="2048" placeholder="https://…"></label><label>Review notes (optional)<input id="notes-'+esc(f.id)+'" maxlength="1000" placeholder="What did you confirm?"></label><button onclick="verifyFixture(\''+id+'\')">Save verification evidence</button></div>':'';
  const evidence=f.verification_source_name
-  ?'<br>Verified against: '+esc(f.verification_source_name)+' · '+esc(f.verification_verified_at_utc)+'<br><a href="'+esc(f.verification_source_url)+'" target="_blank" rel="noopener noreferrer">Open verification evidence</a>'
+  ?'<br>Verified against: '+esc(f.verification_source_name)+' · '+esc(f.verification_verified_at_utc)+'<br>'+(safeEvidenceUrl(f.verification_source_url)?'<a href="'+safeEvidenceUrl(f.verification_source_url)+'" target="_blank" rel="noopener noreferrer">Open verification evidence</a>':'Evidence URL unavailable')
   :'<br>Legacy verification · evidence not recorded';
  const hasOutcome=Number(f.outcome_recorded)===1;
  const hasForecast=Number(f.has_forecast)===1;
@@ -113,7 +114,7 @@ function fixtureCard(f,needsVerification){
  const canRecord=!needsVerification&&!hasOutcome&&Number.isFinite(kickoffMs)&&kickoffMs<=Date.now();
  const canForecast=!needsVerification&&!hasForecast&&Number.isFinite(kickoffMs)&&kickoffMs>Date.now();
  const outcomeSummary=hasOutcome
-  ?'<br>Recorded final score: <strong>'+esc(f.outcome_home_goals)+'–'+esc(f.outcome_away_goals)+'</strong> · '+esc(f.outcome_recorded_at_utc)+'<br>Result source: '+esc(f.outcome_source_name)+' · <a href="'+esc(f.outcome_source_url)+'" target="_blank" rel="noopener noreferrer">Open source</a>'
+  ?'<br>Recorded final score: <strong>'+esc(f.outcome_home_goals)+'–'+esc(f.outcome_away_goals)+'</strong> · '+esc(f.outcome_recorded_at_utc)+'<br>Result source: '+esc(f.outcome_source_name)+' · '+(safeEvidenceUrl(f.outcome_source_url)?'<a href="'+safeEvidenceUrl(f.outcome_source_url)+'" target="_blank" rel="noopener noreferrer">Open source</a>':'Source URL unavailable')
   :'';
  const outcomeForm=canRecord?'<div class="verifyform"><div class="meta">After full-time, enter the official final score and source.</div><label>Home goals<input id="score-home-'+id+'" type="number" min="0" step="1" inputmode="numeric" placeholder="0"></label><label>Away goals<input id="score-away-'+id+'" type="number" min="0" step="1" inputmode="numeric" placeholder="0"></label><label>Official result source<input id="result-source-'+id+'" maxlength="200" placeholder="Official league or club"></label><label>Official result URL<input id="result-url-'+id+'" type="url" maxlength="2048" placeholder="https://…"></label><button onclick="recordOutcome(\''+id+'\')">Save final result</button></div>':'';
  const forecastForm=canForecast?'<div class="verifyform"><div class="meta">Optional offline forecast. Enter your own expected-goal estimates and cite the source/method. These values are not provider-generated.</div><label>Home expected goals λ<input id="lambda-home-'+id+'" type="number" min="0" max="10" step="0.01" placeholder="e.g. 1.45"></label><label>Away expected goals λ<input id="lambda-away-'+id+'" type="number" min="0" max="10" step="0.01" placeholder="e.g. 0.95"></label><label>Statistics source<input id="forecast-source-'+id+'" maxlength="200" placeholder="Official statistics source"></label><label>Source URL<input id="forecast-url-'+id+'" type="url" maxlength="2048" placeholder="https://…"></label><label>Method / notes<input id="forecast-notes-'+id+'" maxlength="1000" placeholder="Explain how you chose the goal rates"></label><button onclick="createManualForecast(\''+id+'\')">Create manual forecast</button></div>':'';
