@@ -93,3 +93,8 @@ def test_invalid_poisson_rates_are_rejected(rate):
 def test_boolean_goal_count_is_rejected():
     with pytest.raises(ValueError):
         poisson_pmf(True, 1.0)
+
+
+def test_explicit_score_matrix_cutoff_has_a_safe_upper_bound():
+    with pytest.raises(ValueError, match="between 1 and 256"):
+        score_matrix(1.2, 0.8, 257)
