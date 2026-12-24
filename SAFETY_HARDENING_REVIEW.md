@@ -48,7 +48,7 @@ This branch is an isolated proposal. It is not merged into `main`, and no produc
 
 ## Validation status and limitations
 
-- Multiple GitHub Actions push runs on this branch have ended in failure after approximately 7–8 seconds. The latest observed run is `51626539235` for commit `a50d45b15249151f702eefaeac42ef50d8222ba3`; its job has no reported steps, runner ID is `0`, and no usable logs are available. This does not establish that pytest itself failed.
+- Multiple GitHub Actions push runs on this branch have ended in failure after approximately 7–8 seconds. The latest observed run is `51627547801` for the current head `e652cbaa72e481cad5738eff7ba5d108ef8ccef8`; GitHub reports a failed `pytest` job but no step details, runner ID or retrievable job logs. The log endpoint returned a missing-blob response. This does not establish that pytest assertions failed.
 - The full test suite, dashboard JavaScript check, Docker build and container smoke test have **not** been verified against the current branch head. Newly added regression tests have been inspected but not run.
 - Do not infer that the current changes pass CI. The Actions runner/diagnostics problem remains a validation blocker.
 - No merge, production deploy, provider API request or paid service change was performed.
