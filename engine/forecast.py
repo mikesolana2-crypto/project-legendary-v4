@@ -24,7 +24,7 @@ def create_forecast(
     captured_at_utc: str,
     home_lambda: float,
     away_lambda: float,
-    model_version: str = "independent-poisson-0.1.0",
+    model_version: str = "independent-poisson-adaptive-tail-0.2.0",
 ) -> dict:
     """Persist snapshot and forecast only when both precede kickoff."""
     captured = datetime.fromisoformat(captured_at_utc.replace("Z", "+00:00"))
