@@ -54,16 +54,18 @@ class ApiFootballClient:
             ) from exc
 
     def get(self, endpoint: str, params: dict) -> dict:
-        try:
-            self._budget.reserve()
-        except RequestBudgetError as exc:
-            raise ProviderError(str(exc)) from exc
-
+        if not isinstance(endpoint, str):
+            raise ProviderError("Unsupported API-Football endpoint.")
         normalized_endpoint = endpoint.strip("/")
         if normalized_endpoint not in {"fixtures", "teams/statistics"}:
             raise ProviderError("Unsupported API-Football endpoint.")
         if not isinstance(params, dict):
             raise ProviderError("Provider query parameters must be an object.")
+        try:
+            self._budget.reserve()
+        except RequestBudgetError as exc:
+            raise ProviderError(str(exc)) from exc
+
         query = urlencode(params)
         url = f"{BASE_URL}/{normalized_endpoint}?{query}"
         request = Request(url, headers={"x-apisports-key": self.api_key})
@@ -72,7 +74,7 @@ class ApiFootballClient:
                 body = json.loads(response.read().decode("utf-8"))
         except HTTPError as exc:
             raise ProviderError(f"API-Football HTTP {exc.code}") from exc
-        except (URLError, TimeoutError, json.JSONDecodeError) as exc:
+        except (URLError, TimeoutError, UnicodeDecodeError, json.JSONDecodeError) as exc:
             raise ProviderError(f"API-Football request failed: {exc}") from exc
         if not isinstance(body, dict):
             raise ProviderError("API-Football returned an invalid response shape.")
