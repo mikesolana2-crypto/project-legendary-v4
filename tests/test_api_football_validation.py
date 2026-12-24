@@ -89,3 +89,18 @@ def test_get_rejects_non_object_provider_json(monkeypatch):
     monkeypatch.setattr(api, "urlopen", lambda *_args, **_kwargs: FakeResponse())
     with pytest.raises(ProviderError, match="invalid response shape"):
         client.get("fixtures", {"date": "2026-12-25"})
+
+
+def test_fixture_parser_rejects_rows_outside_requested_utc_date():
+    payload = {"response": [_row(kickoff="2026-12-26T00:30:00+00:00")]}
+    result = _client_with_payload(payload).fixtures_for_date("2026-12-25")
+    assert result == []
+
+
+def test_fixture_parser_rejects_unreasonable_seasons_and_oversized_names():
+    invalid_season = _row(season=1800)
+    oversized_name = _row()
+    oversized_name["teams"]["home"]["name"] = "H" * 201
+    payload = {"response": [invalid_season, oversized_name]}
+    result = _client_with_payload(payload).fixtures_for_date("2026-12-25")
+    assert result == []
