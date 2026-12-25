@@ -50,8 +50,8 @@ This branch is an isolated proposal. It is not merged into `main`, and no produc
 
 ## Validation status and limitations
 
-- Current safety-branch head: `204d41f47a6acdfc6b730ce675b870cdf1c778cf`. The `main` branch remains at `410fba1a51286a92137fa2be51b017b2d96be985`.
-- GitHub compare reports this branch is **104 commits ahead of main and 0 behind**. It is an accumulated feature/hardening branch, not a small patch branch; merging it would bring all 104 commits. Do not open or merge a PR until the full diff and intended commit history are reviewed.
+- Code snapshot reviewed before the documentation-only status updates: `204d41f47a6acdfc6b730ce675b870cdf1c778cf`. The `main` branch was at `410fba1a51286a92137fa2be51b017b2d96be985`.
+- At that code snapshot, GitHub compare reported the safety branch was **104 commits ahead of main and 0 behind**. It is an accumulated feature/hardening branch, not a small patch branch; merging it would bring the full accumulated history. Subsequent review-note-only commits add documentation, not application code. Do not open or merge a PR until the full diff and intended commit history are reviewed.
 - The current test workflow triggers on pushes to `main`, pull requests, and explicit manual dispatch; it deliberately does not run on safety-branch pushes. No CI check is attached to the current head.
 - A historical Actions run on 24 December (`51627630311`, commit `390327e5dcde3f7185b6856fe63ae7300511c533`) failed in its `pytest` job after a few seconds. GitHub did not return step details, and the job-log download returned a missing-blob response. This does not establish that pytest assertions failed.
 - The full test suite, dashboard JavaScript check, Docker build and container smoke test have **not** been verified against the current branch head. All recently added regression tests, including the two concurrency tests, have been inspected but not run.
