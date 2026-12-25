@@ -47,6 +47,13 @@ This branch is an isolated proposal. It is not merged into `main`, and no produc
 - HTTPS source validation.
 - Strict scoring-metric inputs.
 - Manual-only Render deployment and scheduler defaults.
+- Concurrent manual fixture creation and concurrent fixture verification.
+
+## Newly confirmed database integrity gap
+
+The `fixtures_verified_requires_evidence` trigger only runs on `UPDATE OF verification_status`. It does not run when a fixture row is inserted with `verification_status='verified'`. The normal application creation paths currently insert fixtures as unverified and then record evidence through the verification function, but the database itself does not enforce that invariant for direct SQL/import paths. A verified row can therefore be inserted without a corresponding `fixture_verifications` row and subsequently qualify for forecast creation.
+
+Before treating the evidence gate as a database-level guarantee, add a `BEFORE INSERT ON fixtures` trigger that rejects an initially verified row, or otherwise redesign the insertion workflow so evidence and verified status are established atomically. Add a regression test that attempts a direct verified insert without evidence and expects an integrity error. Audit test fixtures/helpers that currently insert verified rows directly; they may need to create an unverified fixture and attach evidence before promotion. This finding is confirmed by inspection of `database/schema.sql` and `engine/forecast.py`; no runtime exploit test has been run.
 
 ## Validation status and limitations
 
@@ -57,4 +64,4 @@ This branch is an isolated proposal. It is not merged into `main`, and no produc
 - The full test suite, dashboard JavaScript check, Docker build and container smoke test have **not** been verified against the current branch head. All recently added regression tests, including the two concurrency tests, have been inspected but not run.
 - Do not infer that the current changes pass CI. Runtime validation remains a launch blocker.
 - No merge, production deploy, provider API request or paid service change was performed.
-- Before merging, review the complete 104-commit diff, then run the full workflow on the intended merge candidate when Actions minutes are available. Review the CSP against the deployed dashboard and confirm HTTPS termination before using HTTP Basic authentication.
+- Before merging, review the complete accumulated diff, fix the verified-insert evidence gap, then run the full workflow on the intended merge candidate when Actions minutes are available. Review the CSP against the deployed dashboard and confirm HTTPS termination before using HTTP Basic authentication.
