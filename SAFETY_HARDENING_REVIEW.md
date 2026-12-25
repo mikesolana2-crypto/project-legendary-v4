@@ -26,6 +26,8 @@ This branch is an isolated proposal. It is not merged into `main`, and no produc
 - Escape spreadsheet formula-like CSV text after all leading whitespace, including Unicode and control whitespace, and cover the helper with regression tests.
 - Make provider fixture metadata append-only and reject invalid league/season/team identifiers at the database boundary.
 - Add duplicate-key guards to append-only verification, snapshot, prediction, outcome and provider-metadata tables so `INSERT OR REPLACE` cannot silently rewrite existing audit records.
+- Serialize manual fixture duplicate detection with `BEGIN IMMEDIATE`, preventing concurrent requests from both passing a deferred read before inserting duplicate fixtures.
+- Serialize fixture verification status checks and evidence writes with `BEGIN IMMEDIATE`, preventing concurrent verification requests from recording multiple evidence rows for one fixture.
 - Disable Render auto-deploy and the daily provider scheduler by default. The Render blueprint still specifies paid compute and persistent storage and is not compatible with the current $0/month constraint.
 
 ## Added regression coverage
@@ -48,8 +50,11 @@ This branch is an isolated proposal. It is not merged into `main`, and no produc
 
 ## Validation status and limitations
 
-- Multiple GitHub Actions push runs on this branch have ended in failure after approximately 7–8 seconds. The latest observed run is `51627547801` for the current head `e652cbaa72e481cad5738eff7ba5d108ef8ccef8`; GitHub reports a failed `pytest` job but no step details, runner ID or retrievable job logs. The log endpoint returned a missing-blob response. This does not establish that pytest assertions failed.
-- The full test suite, dashboard JavaScript check, Docker build and container smoke test have **not** been verified against the current branch head. Newly added regression tests have been inspected but not run.
-- Do not infer that the current changes pass CI. The Actions runner/diagnostics problem remains a validation blocker.
+- Current safety-branch head: `204d41f47a6acdfc6b730ce675b870cdf1c778cf`. The `main` branch remains at `410fba1a51286a92137fa2be51b017b2d96be985`.
+- GitHub compare reports this branch is **104 commits ahead of main and 0 behind**. It is an accumulated feature/hardening branch, not a small patch branch; merging it would bring all 104 commits. Do not open or merge a PR until the full diff and intended commit history are reviewed.
+- The current test workflow triggers on pushes to `main`, pull requests, and explicit manual dispatch; it deliberately does not run on safety-branch pushes. No CI check is attached to the current head.
+- A historical Actions run on 24 December (`51627630311`, commit `390327e5dcde3f7185b6856fe63ae7300511c533`) failed in its `pytest` job after a few seconds. GitHub did not return step details, and the job-log download returned a missing-blob response. This does not establish that pytest assertions failed.
+- The full test suite, dashboard JavaScript check, Docker build and container smoke test have **not** been verified against the current branch head. All recently added regression tests, including the two concurrency tests, have been inspected but not run.
+- Do not infer that the current changes pass CI. Runtime validation remains a launch blocker.
 - No merge, production deploy, provider API request or paid service change was performed.
-- Before merging, run the full workflow on the current branch when Actions minutes are available. Review the CSP against the deployed dashboard and confirm HTTPS termination before using HTTP Basic authentication.
+- Before merging, review the complete 104-commit diff, then run the full workflow on the intended merge candidate when Actions minutes are available. Review the CSP against the deployed dashboard and confirm HTTPS termination before using HTTP Basic authentication.
