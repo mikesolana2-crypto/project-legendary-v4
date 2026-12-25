@@ -339,7 +339,19 @@ def health():
 def dashboard():
     data = dashboard_data(DB_PATH)
     for prediction in data["predictions"]:
-        prediction["probabilities"] = json.loads(prediction.pop("probabilities_json"))
+        raw_probabilities = prediction.pop("probabilities_json", None)
+        try:
+            parsed_probabilities = json.loads(raw_probabilities)
+        except (TypeError, ValueError):
+            parsed_probabilities = None
+        # A single damaged legacy row must not take the entire dashboard offline.
+        # Invalid data is withheld; it is never replaced with invented probabilities.
+        if not isinstance(parsed_probabilities, dict):
+            prediction["probabilities"] = {}
+            prediction["probabilities_valid"] = False
+        else:
+            prediction["probabilities"] = parsed_probabilities
+            prediction["probabilities_valid"] = True
     return data
 
 
