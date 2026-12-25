@@ -230,7 +230,9 @@ def create_manual_fixture_endpoint(request: ManualFixtureRequest):
         with sqlite3.connect(DB_PATH) as db:
             candidates = db.execute(
                 """SELECT id, kickoff_utc FROM fixtures
-                   WHERE competition=? AND home_team=? AND away_team=?""",
+                   WHERE lower(trim(competition))=lower(trim(?))
+                     AND lower(trim(home_team))=lower(trim(?))
+                     AND lower(trim(away_team))=lower(trim(?))""",
                 (request.competition.strip(), request.home_team.strip(),
                  request.away_team.strip()),
             ).fetchall()
