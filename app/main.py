@@ -228,6 +228,9 @@ def create_manual_fixture_endpoint(request: ManualFixtureRequest):
     retrieved = now.isoformat().replace("+00:00", "Z")
     try:
         with sqlite3.connect(DB_PATH) as db:
+            # Serialize duplicate detection and insertion. A deferred read followed
+            # by a write lets simultaneous requests both observe no matching row.
+            db.execute("BEGIN IMMEDIATE")
             candidates = db.execute(
                 """SELECT id, kickoff_utc FROM fixtures
                    WHERE lower(trim(competition))=lower(trim(?))
