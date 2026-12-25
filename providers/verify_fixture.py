@@ -28,6 +28,9 @@ def verify(
     verification_id = str(uuid.uuid4())
     verified_at = datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
     with sqlite3.connect(database_path) as db:
+        # Serialize the status check with evidence insertion so concurrent
+        # verification requests cannot both pass the initial unverified read.
+        db.execute("BEGIN IMMEDIATE")
         row = db.execute(
             "SELECT verification_status FROM fixtures WHERE id = ?", (fixture_id,)
         ).fetchone()
