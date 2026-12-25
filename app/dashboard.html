@@ -377,11 +377,36 @@ function renderAudit(a){
 async function load(){
  const status=document.getElementById("status"),error=document.getElementById("error");status.textContent="SYNCING";error.textContent="";
  try{
-  const [r,ar,cr,ur]=await Promise.all([fetch("/api/dashboard"),fetch("/api/audit"),fetch("/api/cross-provider"),fetch("/api/provider-usage")]);if(!r.ok||!ar.ok||!cr.ok||!ur.ok)throw new Error("Dashboard request failed ("+r.status+"/"+ar.status+"/"+cr.status+"/"+ur.status+")");
-  const [d,a,c,u]=await Promise.all([r.json(),ar.json(),cr.json(),ur.json()]);dashboardData=d;
-  document.getElementById("apiUsage").textContent=u.requests_used+" / "+u.daily_limit;
-  document.getElementById("apiUsageFoot").textContent=u.requests_remaining+" remaining · resets 00:00 UTC";
+  const results=await Promise.allSettled([
+   fetch("/api/dashboard"),fetch("/api/audit"),
+   fetch("/api/cross-provider"),fetch("/api/provider-usage")
+  ]);
+  const [dashboardResult,auditResult,crossResult,usageResult]=results;
+  if(dashboardResult.status!=="fulfilled"||!dashboardResult.value.ok
+   ||auditResult.status!=="fulfilled"||!auditResult.value.ok){
+   const statuses=results.map(x=>x.status==="fulfilled"?x.value.status:"network-error");
+   throw new Error("Core dashboard request failed ("+statuses.join("/")+")");
+  }
+  const [d,a]=await Promise.all([dashboardResult.value.json(),auditResult.value.json()]);
+  dashboardData=d;
+  let c={available:false,message:"Cross-provider comparison is temporarily unavailable."};
+  if(crossResult.status==="fulfilled"&&crossResult.value.ok){
+   try{c=await crossResult.value.json();}catch(_error){}
+  }
   renderCrossProvider(c);
+  if(usageResult.status==="fulfilled"&&usageResult.value.ok){
+   try{
+    const u=await usageResult.value.json();
+    document.getElementById("apiUsage").textContent=u.requests_used+" / "+u.daily_limit;
+    document.getElementById("apiUsageFoot").textContent=u.requests_remaining+" remaining · resets 00:00 UTC";
+   }catch(_error){
+    document.getElementById("apiUsage").textContent="Unavailable";
+    document.getElementById("apiUsageFoot").textContent="Usage data could not be read";
+   }
+  }else{
+   document.getElementById("apiUsage").textContent="Unavailable";
+   document.getElementById("apiUsageFoot").textContent="Usage endpoint temporarily unavailable";
+  }
   document.getElementById("verifiedCount").textContent=d.fixtures.length;
   document.getElementById("queueCount").textContent=d.verification_queue.length;
   document.getElementById("forecastCount").textContent=d.predictions.length;
